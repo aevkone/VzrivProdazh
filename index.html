@@ -194,7 +194,7 @@ const fmt=n=>n===null?'Нет расчёта':Number(n).toLocaleString('ru-RU',{
 const signed=n=>(n>0?'+':'')+fmt(n)
 const dateLabel=d=>new Date(d+'T12:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'})
 const calc=()=>compute(state.plan,state.rows,day())
-const dest='<a target="_blank" rel="noopener noreferrer" href="https://t.me/'+channel+'">@'+channel+' ↗</a>'
+const dest='<a target="_self" rel="noopener noreferrer" href="https://t.me/'+channel+'">@'+channel+' →</a>'
 const paths={user:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8 M17 8h6 M20 5v6',arrow:'M6 18 18 6 M6 6h12v12',eye:'M2 12Q12 -3 22 12Q12 27 2 12Z M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0',tg:'M2 10 22 3l-5 18-6-5-3 3v-6l9-6-8 8',plus:'M12 5v14M5 12h14',settings:'M4 7h7m4 0h5M4 17h3m4 0h9M15 7a2 2 0 1 0-4 0 2 2 0 0 0 4 0M11 17a2 2 0 1 0-4 0 2 2 0 0 0 4 0'}
 function icon(i){return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'}
 function btn(action,label,cls='',i=''){return '<button type="button" class="'+cls+'" data-act="'+action+'">'+(i?icon(i):'')+label+'</button>'}
@@ -266,7 +266,7 @@ function persist(k,v){
 }
 function msk(ts){return new Date(ts*1000).toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})}
 function clock(ts){return new Date(ts*1000).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'})}
-const href=(url,caption)=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(caption)+' ↗</a>'
+const href=(url,caption)=>'<a target="_self" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(caption)+' →</a>'
 const options=(items,selected)=>Object.entries(items).map(([v,l])=>'<option value="'+esc(v)+'" '+(selected===v?'selected':'')+'>'+esc(l)+'</option>').join('')
 const topics=['предприниматели','малый бизнес','онлайн-школы','продюсеры','маркетинг','психологи','рилс']
 const directory=[
@@ -527,6 +527,180 @@ const directory=[
 "title": "Маркетинг для фитнеса",
 "kind": "channel",
 "query": "фитнес, маркетинг"
+},
+{
+"name": "prodjob",
+"title": "Работа видеопродакшн",
+"kind": "channel",
+"query": "рилс, видеомонтаж, видеографы, продюсеры, вакансии"
+},
+{
+"name": "rueventjob",
+"title": "Удалёнка · творческая работа",
+"kind": "channel",
+"query": "рилс, монтаж, сценарии, маркетинг, вакансии"
+},
+{
+"name": "mskeventjob",
+"title": "Event Hunter Москва",
+"kind": "channel",
+"query": "маркетинг, видеосъёмка, подрядчики, мероприятия, Москва"
+},
+{
+"name": "edujobs",
+"title": "Вакансии в образовании",
+"kind": "channel",
+"query": "онлайн-школы, маркетинг, методисты, вакансии"
+},
+{
+"name": "selfworkru",
+"title": "Самозанятые.рф",
+"kind": "channel",
+"query": "малый бизнес, самозанятые, поиск клиентов, продажи"
+},
+{
+"name": "mbnso",
+"title": "Мой бизнес · Новосибирская область",
+"kind": "channel",
+"query": "малый бизнес, предприниматели, обучение, Новосибирск"
+},
+{
+"name": "sofp66",
+"title": "Фонд поддержки предпринимательства Свердловской области",
+"kind": "channel",
+"query": "предприниматели, малый бизнес, экспорт, Екатеринбург"
+},
+{
+"name": "probusiness_io",
+"title": "Про бизнес LIVE",
+"kind": "channel",
+"query": "предприниматели, конференции, Беларусь, Минск"
+},
+{
+"name": "techgardenalmaty",
+"title": "Almaty Hub",
+"kind": "channel",
+"query": "предприниматели, стартапы, деловые встречи, Алматы, Казахстан"
+},
+{
+"name": "astana_hub",
+"title": "Astana Hub",
+"kind": "channel",
+"query": "предприниматели, стартапы, продажи, Казахстан"
+},
+{
+"name": "htbhgeorgia",
+"title": "Hi-Tech Business Hub Georgia",
+"kind": "channel",
+"query": "предприниматели, бизнес-клуб, стартапы, Грузия"
+},
+{
+"name": "ipgeorgia",
+"title": "ИП и бизнес в Грузии",
+"kind": "channel",
+"query": "малый бизнес, предприниматели, ИП, Грузия"
+},
+{
+"name": "ipgeorgiachat",
+"title": "ИП и бизнес в Грузии · чат",
+"kind": "group",
+"query": "предприниматели, малый бизнес, ИП, Грузия"
+},
+{
+"name": "nechto_community",
+"title": "Нечто · сообщество предпринимателей",
+"kind": "channel",
+"query": "предприниматели, собственники бизнеса, стратегия, деловые встречи"
+},
+{
+"name": "expomap",
+"title": "Expomap · конференции для бизнеса",
+"kind": "channel",
+"query": "предприниматели, конференции, выставки, маркетинг"
+},
+{
+"name": "buybrandru",
+"title": "Buybrand · франшизы и идеи для бизнеса",
+"kind": "channel",
+"query": "предприниматели, франчайзинг, франчайзи, выставки"
+},
+{
+"name": "dmitry_levitsky",
+"title": "РеБро Левицкого",
+"kind": "channel",
+"query": "предприниматели, ресторанный бизнес, производство продуктов, авторский блог"
+},
+{
+"name": "rdmoscownew",
+"title": "Русский Дом · интерьерная выставка",
+"kind": "channel",
+"query": "предприниматели, дизайн интерьера, производители, выставки"
+},
+{
+"name": "wbsellerofficial",
+"title": "WB Партнёры",
+"kind": "channel",
+"query": "предприниматели, маркетплейсы, Wildberries, маркетинг"
+},
+{
+"name": "wildberries_marketplace",
+"title": "Альянс поставщиков Wildberries",
+"kind": "channel",
+"query": "маркетинг, селлеры, продвижение товаров, Wildberries, Ozon"
+},
+{
+"name": "wbbkmain",
+"title": "Бойцовский клуб селлеров WBBK",
+"kind": "channel",
+"query": "предприниматели, маркетплейсы, селлеры, деловые встречи"
+},
+{
+"name": "yjournal",
+"title": "YCLIENTS",
+"kind": "channel",
+"query": "малый бизнес, салоны красоты, локальные услуги, запись клиентов"
+},
+{
+"name": "medicalbusinesseducation",
+"title": "Забота 2.0",
+"kind": "channel",
+"query": "маркетинг, клиники, стоматология, привлечение пациентов"
+},
+{
+"name": "napopravku_for_clinics",
+"title": "Медмаркетинг с НаПоправку",
+"kind": "channel",
+"query": "маркетинг, клиники, запись пациентов"
+},
+{
+"name": "cian_realtor",
+"title": "Циан для профи",
+"kind": "channel",
+"query": "маркетинг, недвижимость, риелторы, продажи"
+},
+{
+"name": "rgrnews",
+"title": "Российская гильдия риэлторов",
+"kind": "channel",
+"query": "предприниматели, недвижимость, агентства, риелторы"
+},
+{
+"name": "forumdvizhenie",
+"title": "Движение · форум недвижимости",
+"kind": "channel",
+"query": "предприниматели, недвижимость, девелоперы, конференции"
+},
+{
+"name": "newz_psy",
+"title": "Начинающие психологи",
+"kind": "channel",
+"query": "психологи, частная практика, обучение, работа с клиентами"
+},
+{
+"name": "fitnessdataru",
+"title": "FitnessData · индустрия фитнеса России",
+"kind": "channel",
+"query": "предприниматели, фитнес, фитнес-клубы, студии, аналитика"
 }
 ]
 function mergeCatalog(rows){
@@ -665,8 +839,8 @@ function render(){
   main.innerHTML=`<div class="h pagehead"><div><h1>${page==='home'?'Рост канала':pages[page]}</h1><div class="subline">${icon('tg')}${dest}</div></div>
   <div class="actions">${btn('plan','Настроить план','','settings')}${btn('log','Внести замер','primary','plus')}</div></div>
   <section class="portal"><div class="h"><div><h2>Управление Telegram</h2>
-  <p>Откройте Start.command на Mac или Start.cmd на Windows. Затем выберите нужный раздел на этом же компьютере.</p></div>
-  <a class="button primary" href="http://127.0.0.1:18764/" target="_blank" rel="noopener noreferrer">Открыть программу ↗</a></div>
+  <p>Если программа уже запущена на этом компьютере, выберите раздел. Иначе откройте Start.command на Mac или Start.cmd на Windows.</p></div>
+  <a class="button primary" href="http://127.0.0.1:18764/" target="_self" rel="noopener noreferrer">Открыть программу →</a></div>
   <div class="flex">${Object.entries({profiles:'Аккаунты',story:'Истории',reactions:'История реакций',contacts:'Контакты и расписание',audience:'Поиск в Telegram'}).map(([k,v])=>href('http://127.0.0.1:18764/#'+k,v)).join('')}</div></section>
   <p class="desc">Веб-план и журнал хранятся в этом браузере отдельно от программы. Сайт не получает доступ к аккаунтам и контактам.</p>
   ${storageOK?'':'<p class="note">Сохранение в этом браузере недоступно.</p>'}
@@ -674,13 +848,16 @@ function render(){
   ${page==='audience'?audienceView():(page==='journal'?logTable(p):'')+
      '<div class="grid"><section class="card">'+summary(p)+'</section><section class="card">'+
      (page==='journal'?scenario(p):funnel(p))+'</section></div>'}
-  ${page==='home'?'<div class="grid"><section class="card">'+scenario(p)+'</section><section class="card"><h2>Поиск аудитории</h2><p>В каталоге ${directory.length} площадок. Поиск новых сообществ запланирован раз в 6 часов.</p>'+btn('audience','Открыть каталог →','link')+'</section></div>':''}`
+  ${page==='home'?'<div class="grid"><section class="card">'+scenario(p)+'</section><section class="card"><h2>Поиск аудитории</h2><p>Площадок в каталоге: '+directory.length+'. Список обновляется автоматически.</p>'+btn('audience','Открыть каталог →','link')+'</section></div>':''}`
   if(page==='audience')bindAudience()
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('button[data-act]');if(!b)return
   const a=b.dataset.act
-  if(Object.hasOwn(pages,a)){page=a;render();window.scrollTo(0,0)}
+  if(Object.hasOwn(pages,a)){
+    if(page!==a)location.hash=a
+    else window.scrollTo(0,0)
+  }
   else if(a==='plan')plan()
   else if(a==='log')log()
   else if(a==='csv')csv()
@@ -693,17 +870,40 @@ document.addEventListener('click',e=>{
     persist(audKey,cfg);render()
   }
 })
+function showSection(){
+  const target=location.hash.slice(1)
+  page=Object.hasOwn(pages,target)?target:'home'
+  if(dlg.open)dlg.close()
+  render()
+  window.scrollTo(0,0)
+}
+window.addEventListener('hashchange',showSection)
 async function refreshCatalog(){
   try{
     const r=await fetch('./catalog.json',{cache:'no-store',credentials:'omit'})
     if(!r.ok)throw Error('catalog')
     const data=await r.json()
-    const old=directory.length
+    if(!Array.isArray(data.items)||!data.items.length)throw Error('catalog')
+    const old=JSON.stringify(directory)
     mergeCatalog(data.items)
-    if(page==='audience'&&old!==directory.length&&!document.querySelector('#findTopics:focus-within'))render()
-  }catch{searchInfo='Сетевой каталог недоступен. Показаны сохранённые площадки.'}
+    if(old!==JSON.stringify(directory)&&(page==='home'||page==='audience')){
+      const field=$('#findTopics textarea')
+      const draft=field?.value, focused=field===document.activeElement
+      const start=field?.selectionStart, end=field?.selectionEnd
+      render()
+      if(field){
+        const next=$('#findTopics textarea')
+        next.value=draft
+        if(focused){next.focus({preventScroll:true});next.setSelectionRange(start,end)}
+      }
+    }
+    $('#catalogWarning')?.remove()
+  }catch{
+    if(!$('#catalogWarning'))main.insertAdjacentHTML('afterbegin','<p id="catalogWarning" role="status" class="note">Сетевой каталог недоступен. Показаны сохранённые площадки.</p>')
+  }
 }
-render()
+showSection()
+window.addEventListener('pageshow',e=>{if(e.persisted)refreshCatalog()})
 refreshCatalog()
 setInterval(refreshCatalog,900000)
 </script></body></html>
