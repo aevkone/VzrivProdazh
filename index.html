@@ -3,7 +3,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VzrivProdazh · Рост канала</title>
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <script id="model">
 const channel='kontentkotoriiprodaet'
 function normalize(value){
@@ -270,20 +270,275 @@ const href=(url,caption)=>'<a target="_blank" rel="noopener noreferrer" href="'+
 const options=(items,selected)=>Object.entries(items).map(([v,l])=>'<option value="'+esc(v)+'" '+(selected===v?'selected':'')+'>'+esc(l)+'</option>').join('')
 const topics=['предприниматели','малый бизнес','онлайн-школы','продюсеры','маркетинг','психологи','рилс']
 const directory=[
- ['biznesmosc','Предприниматели Москва · чат №1','предприниматели, нетворкинг, малый бизнес','group'],
- ['bizness_moskva','Бизнес чат Москва','предприниматели, партнёрства, малый бизнес','group'],
- ['bs_business','Т-Бизнес секреты','предприниматели, малый бизнес'],
- ['t_business_start','Бизнес-секреты для начинающих','малый бизнес, предприниматели'],
- ['getcourse_official','GetCourse','онлайн-школы, эксперты, продюсеры'],
- ['tinder_tm','Продюсер и эксперт','онлайн-школы, продюсеры, эксперты'],
- ['kuratortut1','Кураторы для онлайн-проектов','онлайн-школы, кураторы'],
- ['smmplanner','SMMplanner','маркетинг, соцсети, контент'],
- ['maed_head_of_content','Контент-маркетолог','маркетинг, контент'],
- ['psy_marketolog','Продвижение психологов','психологи, маркетинг, эксперты'],
- ['psiholog_v_resurse','Психолог в ресурсе','психологи, частная практика'],
- ['tt_pashavideo','Съёмка и продвижение Reels','рилс, блогеры, съёмка'],
- ['editors_video','Заказы на монтаж видео','рилс, блогеры, монтаж']
-].map(([name,title,query,kind='channel'])=>({name,title,query,kind}))
+{
+"name": "biznesmosc",
+"title": "Предприниматели Москва · чат №1",
+"query": "предприниматели, нетворкинг, малый бизнес",
+"kind": "group"
+},
+{
+"name": "bizness_moskva",
+"title": "Бизнес чат Москва",
+"query": "предприниматели, партнёрства, малый бизнес",
+"kind": "group"
+},
+{
+"name": "bs_business",
+"title": "Т-Бизнес секреты",
+"query": "предприниматели, малый бизнес",
+"kind": "channel"
+},
+{
+"name": "t_business_start",
+"title": "Бизнес-секреты для начинающих",
+"query": "малый бизнес, предприниматели",
+"kind": "channel"
+},
+{
+"name": "getcourse_official",
+"title": "GetCourse",
+"query": "онлайн-школы, эксперты, продюсеры",
+"kind": "channel"
+},
+{
+"name": "tinder_tm",
+"title": "Продюсер и эксперт",
+"query": "онлайн-школы, продюсеры, эксперты",
+"kind": "channel"
+},
+{
+"name": "kuratortut1",
+"title": "Кураторы для онлайн-проектов",
+"query": "онлайн-школы, кураторы",
+"kind": "channel"
+},
+{
+"name": "smmplanner",
+"title": "SMMplanner",
+"query": "маркетинг, соцсети, контент",
+"kind": "channel"
+},
+{
+"name": "maed_head_of_content",
+"title": "Контент-маркетолог",
+"query": "маркетинг, контент",
+"kind": "channel"
+},
+{
+"name": "psy_marketolog",
+"title": "Продвижение психологов",
+"query": "психологи, маркетинг, эксперты",
+"kind": "channel"
+},
+{
+"name": "psiholog_v_resurse",
+"title": "Психолог в ресурсе",
+"query": "психологи, частная практика",
+"kind": "channel"
+},
+{
+"name": "tt_pashavideo",
+"title": "Съёмка и продвижение Reels",
+"query": "рилс, блогеры, съёмка",
+"kind": "channel"
+},
+{
+"name": "editors_video",
+"title": "Заказы на монтаж видео",
+"query": "рилс, блогеры, монтаж",
+"kind": "channel"
+},
+{
+"name": "moibiz",
+"title": "Мой бизнес",
+"kind": "channel",
+"query": "малый бизнес, предприниматели"
+},
+{
+"name": "vmeste_mbm",
+"title": "Малый бизнес Москвы",
+"kind": "channel",
+"query": "малый бизнес, предприниматели"
+},
+{
+"name": "sostav",
+"title": "Sostav",
+"kind": "channel",
+"query": "маркетинг, реклама"
+},
+{
+"name": "dnative",
+"title": "DNative",
+"kind": "channel",
+"query": "маркетинг, соцсети"
+},
+{
+"name": "masha_tg_ads",
+"title": "Маша и Russian Ads",
+"kind": "channel",
+"query": "маркетинг, реклама"
+},
+{
+"name": "smmrus",
+"title": "Русский маркетинг",
+"kind": "channel",
+"query": "маркетинг"
+},
+{
+"name": "camilla_business",
+"title": "Бизнес и маркетинг",
+"kind": "channel",
+"query": "маркетинг, предприниматели"
+},
+{
+"name": "corpmspof",
+"title": "Корпорация МСП",
+"kind": "channel",
+"query": "малый бизнес, предприниматели"
+},
+{
+"name": "aaaa_business",
+"title": "Немалый бизнес",
+"kind": "channel",
+"query": "малый бизнес, предприниматели"
+},
+{
+"name": "getkot",
+"title": "Технический продюсер онлайн-школ",
+"kind": "channel",
+"query": "продюсеры, онлайн-школы"
+},
+{
+"name": "get_community",
+"title": "GETC канал",
+"kind": "channel",
+"query": "онлайн-школы, продюсеры"
+},
+{
+"name": "smmlancer",
+"title": "SMMLANCER",
+"kind": "channel",
+"query": "маркетинг, соцсети"
+},
+{
+"name": "kristinazhukovapsy",
+"title": "Психолог для психолога",
+"kind": "channel",
+"query": "психологи, эксперты"
+},
+{
+"name": "reklama_psihologov",
+"title": "Клиенты для психологов",
+"kind": "channel",
+"query": "психологи, маркетинг"
+},
+{
+"name": "praktikapsychologa",
+"title": "Практика психолога",
+"kind": "channel",
+"query": "психологи, частная практика"
+},
+{
+"name": "krayushkee_pro_shorts",
+"title": "Продвижение YouTube Shorts",
+"kind": "channel",
+"query": "рилс, короткие видео"
+},
+{
+"name": "youtube_marina",
+"title": "Кабинет маркетолога",
+"kind": "channel",
+"query": "маркетинг, видео"
+},
+{
+"name": "redsmm",
+"title": "Дмитрий Кудряшов",
+"kind": "channel",
+"query": "маркетинг, рилс"
+},
+{
+"name": "olesyarozhkova",
+"title": "YouTube и соцсети",
+"kind": "channel",
+"query": "рилс, блогеры"
+},
+{
+"name": "salon_fm",
+"title": "Маркетинг салона красоты",
+"kind": "channel",
+"query": "бьюти, маркетинг"
+},
+{
+"name": "beauty_boss_club",
+"title": "Чат владельцев салонов и студий красоты",
+"kind": "group",
+"query": "бьюти, предприниматели"
+},
+{
+"name": "anna_borisovabeauty",
+"title": "Азбука бьюти-бизнеса",
+"kind": "channel",
+"query": "бьюти, малый бизнес"
+},
+{
+"name": "smm_v_nedvigimosti",
+"title": "Соцсети для риелторов",
+"kind": "channel",
+"query": "недвижимость, маркетинг"
+},
+{
+"name": "avito_re_pro",
+"title": "Авито Недвижимость для агентов",
+"kind": "channel",
+"query": "недвижимость, предприниматели"
+},
+{
+"name": "shishkova_agency",
+"title": "Маркетинг для недвижимости",
+"kind": "channel",
+"query": "недвижимость, маркетинг"
+},
+{
+"name": "clinicpromo",
+"title": "Клинический маркетинг",
+"kind": "channel",
+"query": "клиники, маркетинг"
+},
+{
+"name": "dental_biz",
+"title": "1С Dental Бизнес",
+"kind": "channel",
+"query": "клиники, малый бизнес"
+},
+{
+"name": "ader_code",
+"title": "Scrubs",
+"kind": "channel",
+"query": "клиники, маркетинг"
+},
+{
+"name": "fitness_biz",
+"title": "Фитнес.Бизнес",
+"kind": "channel",
+"query": "фитнес, предприниматели"
+},
+{
+"name": "marketing_fit",
+"title": "Маркетинг для фитнеса",
+"kind": "channel",
+"query": "фитнес, маркетинг"
+}
+]
+function mergeCatalog(rows){
+  const old=new Map(directory.map(i=>[i.name,i]))
+  if(!Array.isArray(rows))return
+  for(const item of rows){
+    if(!item||typeof item.name!=='string'||!/^[a-z][a-z0-9_]{3,30}[a-z0-9]$/.test(item.name)||!['group','channel'].includes(item.kind)
+      ||typeof item.title!=='string'||typeof item.query!=='string')continue
+    old.set(item.name,{name:item.name,title:item.title.slice(0,140),kind:item.kind,query:item.query.slice(0,240)})
+  }
+  directory.splice(0,directory.length,...old.values())
+}
 const audience=()=>stored(audKey,{queries:topics,items:[],stars:[],when:0,auto:false})
 let searching=false,searchInfo='',audType='all'
 function rankSources(cfg){
@@ -309,7 +564,7 @@ function audienceView(){
   ${btn('defaults','Наши темы')}${upgraded&&choices()?'<select aria-label="Поисковый аккаунт" name="handle" style="max-width:230px;margin:0">'+choices()+'</select>':''}</div>
   ${upgraded&&choices()?'<label class="check"><input type="checkbox" name="auto" '+(cfg.auto?'checked':'')+'>Повторять поиск раз в сутки, пока панель открыта. Настройка сохраняется при поиске.</label>':''}</form>
   <p class="desc" role="status" id="searchInfo">${esc(searchInfo||(cfg.when?'Последний поиск в Telegram · '+msk(cfg.when)+' '+clock(cfg.when):'Подбор по ключевым словам. Чем больше совпадений, тем выше площадка.'))}</p>
-  ${!upgraded||!choices()?'<p class="note">Работает местный каталог из '+directory.length+' площадок. '+(local&&!upgraded?restartTip:'Поиск новых площадок в Telegram доступен в локальной программе.')+'</p>':''}</section>
+  ${!upgraded||!choices()?'<p class="note">В каталоге доступно '+directory.length+' площадок. '+(local&&!upgraded?restartTip:'Поиск новых площадок в Telegram доступен в локальной программе.')+'</p>':''}</section>
   <section class="card space"><div class="h"><h2>Площадки · ${items.length}</h2><select aria-label="Тип площадки" id="kind" style="max-width:210px">${options({all:'Все совпадения',channel:'Каналы',group:'Группы',stars:'Избранное · '+cfg.stars.length},audType)}</select></div>
   <small>Показаны открытые сообщества, где может быть ваша аудитория. Проверьте свежие публикации и правила перед участием. Численность сообщества не равна охвату.</small>
   ${items.map(i=>`<div class="record"><div><h3>${href('https://t.me/'+i.name,i.title)}</h3>
@@ -419,7 +674,7 @@ function render(){
   ${page==='audience'?audienceView():(page==='journal'?logTable(p):'')+
      '<div class="grid"><section class="card">'+summary(p)+'</section><section class="card">'+
      (page==='journal'?scenario(p):funnel(p))+'</section></div>'}
-  ${page==='home'?'<div class="grid"><section class="card">'+scenario(p)+'</section><section class="card"><h2>Поиск аудитории</h2><p>Найдите сообщества по темам и сохраните интересные площадки в избранное.</p>'+btn('audience','Открыть каталог →','link')+'</section></div>':''}`
+  ${page==='home'?'<div class="grid"><section class="card">'+scenario(p)+'</section><section class="card"><h2>Поиск аудитории</h2><p>В каталоге ${directory.length} площадок. Поиск новых сообществ запланирован раз в 6 часов.</p>'+btn('audience','Открыть каталог →','link')+'</section></div>':''}`
   if(page==='audience')bindAudience()
 }
 document.addEventListener('click',e=>{
@@ -438,5 +693,17 @@ document.addEventListener('click',e=>{
     persist(audKey,cfg);render()
   }
 })
+async function refreshCatalog(){
+  try{
+    const r=await fetch('./catalog.json',{cache:'no-store',credentials:'omit'})
+    if(!r.ok)throw Error('catalog')
+    const data=await r.json()
+    const old=directory.length
+    mergeCatalog(data.items)
+    if(page==='audience'&&old!==directory.length&&!document.querySelector('#findTopics:focus-within'))render()
+  }catch{searchInfo='Сетевой каталог недоступен. Показаны сохранённые площадки.'}
+}
 render()
+refreshCatalog()
+setInterval(refreshCatalog,900000)
 </script></body></html>
