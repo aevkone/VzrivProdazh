@@ -1,0 +1,263 @@
+{
+  "updated": "2026-12-20",
+  "items": [
+    {
+      "name": "biznesmosc",
+      "title": "Предприниматели Москва · чат №1",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "group"
+    },
+    {
+      "name": "bizness_moskva",
+      "title": "Бизнес чат Москва",
+      "query": "предприниматели, партнёрства, малый бизнес",
+      "kind": "group"
+    },
+    {
+      "name": "bs_business",
+      "title": "Т-Бизнес секреты",
+      "query": "предприниматели, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "t_business_start",
+      "title": "Бизнес-секреты для начинающих",
+      "query": "малый бизнес, предприниматели",
+      "kind": "channel"
+    },
+    {
+      "name": "getcourse_official",
+      "title": "GetCourse",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "tinder_tm",
+      "title": "Продюсер и эксперт",
+      "query": "онлайн-школы, продюсеры, эксперты",
+      "kind": "channel"
+    },
+    {
+      "name": "kuratortut1",
+      "title": "Кураторы для онлайн-проектов",
+      "query": "онлайн-школы, кураторы",
+      "kind": "channel"
+    },
+    {
+      "name": "smmplanner",
+      "title": "SMMplanner",
+      "query": "маркетинг, соцсети, контент",
+      "kind": "channel"
+    },
+    {
+      "name": "maed_head_of_content",
+      "title": "Контент-маркетолог",
+      "query": "маркетинг, контент",
+      "kind": "channel"
+    },
+    {
+      "name": "psy_marketolog",
+      "title": "Продвижение психологов",
+      "query": "психологи, маркетинг, эксперты",
+      "kind": "channel"
+    },
+    {
+      "name": "psiholog_v_resurse",
+      "title": "Психолог в ресурсе",
+      "query": "психологи, частная практика",
+      "kind": "channel"
+    },
+    {
+      "name": "tt_pashavideo",
+      "title": "Съёмка и продвижение Reels",
+      "query": "рилс, блогеры, съёмка",
+      "kind": "channel"
+    },
+    {
+      "name": "editors_video",
+      "title": "Заказы на монтаж видео",
+      "query": "рилс, блогеры, монтаж",
+      "kind": "channel"
+    },
+    {
+      "name": "moibiz",
+      "title": "Мой бизнес",
+      "kind": "channel",
+      "query": "малый бизнес, предприниматели"
+    },
+    {
+      "name": "vmeste_mbm",
+      "title": "Малый бизнес Москвы",
+      "kind": "channel",
+      "query": "малый бизнес, предприниматели"
+    },
+    {
+      "name": "sostav",
+      "title": "Sostav",
+      "kind": "channel",
+      "query": "маркетинг, реклама"
+    },
+    {
+      "name": "dnative",
+      "title": "DNative",
+      "kind": "channel",
+      "query": "маркетинг, соцсети"
+    },
+    {
+      "name": "masha_tg_ads",
+      "title": "Маша и Russian Ads",
+      "kind": "channel",
+      "query": "маркетинг, реклама"
+    },
+    {
+      "name": "smmrus",
+      "title": "Русский маркетинг",
+      "kind": "channel",
+      "query": "маркетинг"
+    },
+    {
+      "name": "camilla_business",
+      "title": "Бизнес и маркетинг",
+      "kind": "channel",
+      "query": "маркетинг, предприниматели"
+    },
+    {
+      "name": "corpmspof",
+      "title": "Корпорация МСП",
+      "kind": "channel",
+      "query": "малый бизнес, предприниматели"
+    },
+    {
+      "name": "aaaa_business",
+      "title": "Немалый бизнес",
+      "kind": "channel",
+      "query": "малый бизнес, предприниматели"
+    },
+    {
+      "name": "getkot",
+      "title": "Технический продюсер онлайн-школ",
+      "kind": "channel",
+      "query": "продюсеры, онлайн-школы"
+    },
+    {
+      "name": "get_community",
+      "title": "GETC канал",
+      "kind": "channel",
+      "query": "онлайн-школы, продюсеры"
+    },
+    {
+      "name": "smmlancer",
+      "title": "SMMLANCER",
+      "kind": "channel",
+      "query": "маркетинг, соцсети"
+    },
+    {
+      "name": "kristinazhukovapsy",
+      "title": "Психолог для психолога",
+      "kind": "channel",
+      "query": "психологи, эксперты"
+    },
+    {
+      "name": "reklama_psihologov",
+      "title": "Клиенты для психологов",
+      "kind": "channel",
+      "query": "психологи, маркетинг"
+    },
+    {
+      "name": "praktikapsychologa",
+      "title": "Практика психолога",
+      "kind": "channel",
+      "query": "психологи, частная практика"
+    },
+    {
+      "name": "krayushkee_pro_shorts",
+      "title": "Продвижение YouTube Shorts",
+      "kind": "channel",
+      "query": "рилс, короткие видео"
+    },
+    {
+      "name": "youtube_marina",
+      "title": "Кабинет маркетолога",
+      "kind": "channel",
+      "query": "маркетинг, видео"
+    },
+    {
+      "name": "redsmm",
+      "title": "Дмитрий Кудряшов",
+      "kind": "channel",
+      "query": "маркетинг, рилс"
+    },
+    {
+      "name": "olesyarozhkova",
+      "title": "YouTube и соцсети",
+      "kind": "channel",
+      "query": "рилс, блогеры"
+    },
+    {
+      "name": "salon_fm",
+      "title": "Маркетинг салона красоты",
+      "kind": "channel",
+      "query": "бьюти, маркетинг"
+    },
+    {
+      "name": "beauty_boss_club",
+      "title": "Чат владельцев салонов и студий красоты",
+      "kind": "group",
+      "query": "бьюти, предприниматели"
+    },
+    {
+      "name": "anna_borisovabeauty",
+      "title": "Азбука бьюти-бизнеса",
+      "kind": "channel",
+      "query": "бьюти, малый бизнес"
+    },
+    {
+      "name": "smm_v_nedvigimosti",
+      "title": "Соцсети для риелторов",
+      "kind": "channel",
+      "query": "недвижимость, маркетинг"
+    },
+    {
+      "name": "avito_re_pro",
+      "title": "Авито Недвижимость для агентов",
+      "kind": "channel",
+      "query": "недвижимость, предприниматели"
+    },
+    {
+      "name": "shishkova_agency",
+      "title": "Маркетинг для недвижимости",
+      "kind": "channel",
+      "query": "недвижимость, маркетинг"
+    },
+    {
+      "name": "clinicpromo",
+      "title": "Клинический маркетинг",
+      "kind": "channel",
+      "query": "клиники, маркетинг"
+    },
+    {
+      "name": "dental_biz",
+      "title": "1С Dental Бизнес",
+      "kind": "channel",
+      "query": "клиники, малый бизнес"
+    },
+    {
+      "name": "ader_code",
+      "title": "Scrubs",
+      "kind": "channel",
+      "query": "клиники, маркетинг"
+    },
+    {
+      "name": "fitness_biz",
+      "title": "Фитнес.Бизнес",
+      "kind": "channel",
+      "query": "фитнес, предприниматели"
+    },
+    {
+      "name": "marketing_fit",
+      "title": "Маркетинг для фитнеса",
+      "kind": "channel",
+      "query": "фитнес, маркетинг"
+    }
+  ]
+}
