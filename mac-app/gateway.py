@@ -302,7 +302,26 @@ class Gateway:
         self.jobs={k:j for k,j in self.jobs.items() if j['handle']!=handle}
 
     async def person(self,client,author,uid):
-        person=await client.get_entity('@'+author)
+        # Resolve a username once per account, then reuse the saved id (no ResolveUsername on every visit).
+        db=self.ledger.db
+        db.execute('CREATE TABLE IF NOT EXISTS user_peers(author TEXT, owner INTEGER, id INTEGER, hash INTEGER, PRIMARY KEY(author,owner))')
+        row=db.execute('SELECT id,hash FROM user_peers WHERE author=? AND owner=?',(author,uid)).fetchone()
+        person=None
+        if row:
+            try:
+                person=await client.get_entity(types.InputPeerUser(row[0],row[1]))
+            except (ValueError,TypeError,errors.UserIdInvalidError,errors.PeerIdInvalidError):
+                person=None
+            if person is not None and username(person)!=author:
+                person=None
+            if person is None:
+                with db:
+                    db.execute('DELETE FROM user_peers WHERE author=? AND owner=?',(author,uid))
+        if person is None:
+            person=await client.get_entity('@'+author)
+            if isinstance(person,types.User) and username(person)==author and person.access_hash is not None:
+                with db:
+                    db.execute('INSERT OR REPLACE INTO user_peers VALUES(?,?,?,?)',(author,uid,person.id,person.access_hash))
         if (not isinstance(person,types.User) or person.bot or person.deleted or person.id==uid
                 or username(person)!=author or author==CHANNEL):
             raise Problem('Подходит только личная история другого пользователя.')
