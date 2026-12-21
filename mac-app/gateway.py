@@ -25,6 +25,7 @@ from telethon import TelegramClient, functions, types, errors
 from telethon.sessions import MemorySession
 
 CHANNEL = 'kontentkotoriiprodaet'
+PER_VISIT = 2  # не больше двух реакций на самые свежие истории за визит
 PORT = 18764
 def parse_story(url):
     m = re.fullmatch(r'https://t\.me/('+NAME+r')/s/([1-9][0-9]{0,9})', str(url).lower())
@@ -393,9 +394,10 @@ class Gateway:
                 items,_=await active_stories(client,person,self.ledger,self.sent)
                 if author not in job['authors'] or not any(j is job for j in self.jobs.values()):
                     return
-                random.shuffle(items)
+                items.sort(key=lambda i:i.id,reverse=True)
                 count=skipped=0
                 for item in items:
+                    if count>=PER_VISIT:break
                     if author not in job['authors'] or not any(j is job for j in self.jobs.values()):return
                     if item.expire_date<=datetime.now(timezone.utc):continue
                     emoji=suggestion(item.caption,job['fallback'])
