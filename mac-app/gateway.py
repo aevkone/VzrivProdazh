@@ -1,0 +1,678 @@
+"""Локальное подключение рабочих аккаунтов. Сеансы только в памяти."""
+import asyncio
+import sqlite3
+from discovery import Discovery
+from pipeline import Pipeline
+import random
+from growth import (Ledger, Problem, VISITS, NAME, EMOJI, active_stories, suggestion, username,
+                    match_contacts, search_public)
+import base64
+import binascii
+import getpass
+import json
+import re
+import secrets
+import subprocess
+import sys
+import os
+import time
+import webbrowser
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from telethon import TelegramClient, functions, types, errors
+from telethon.sessions import MemorySession
+
+CHANNEL = 'kontentkotoriiprodaet'
+PORT = 18764
+def parse_story(url):
+    m = re.fullmatch(r'https://t\.me/('+NAME+r')/s/([1-9][0-9]{0,9})', str(url).lower())
+    if not m or int(m[2]) > 2147483647:
+        raise Problem('Нужна публичная ссылка вида https://t.me/username/s/123')
+    return m[1], int(m[2])
+
+
+def valid_origin(host, origin, port):
+    local = '127.0.0.1:%s' % port
+    return host == local and origin == 'http://' + local
+
+
+def photo_bytes(value):
+    if not value:
+        return None
+    if not isinstance(value, str) or not value.startswith('data:image/jpeg;base64,'):
+        raise Problem('Выберите фото заново.')
+    try:
+        raw = base64.b64decode(value.split(',', 1)[1], validate=True)
+    except (ValueError, binascii.Error):
+        raise Problem('Ошибка чтения фотографии.')
+    if len(raw) > 400000 or not raw.startswith(b'\xff\xd8\xff') or not raw.endswith(b'\xff\xd9'):
+        raise Problem('Нужен снимок JPEG до 400 КБ.')
+    return raw
+
+
+class Gateway:
+    def __init__(self,ledger=None):
+        self.ledger=ledger or Ledger()
+        self.discovery=Discovery(self.ledger)
+        self.pipeline=Pipeline(self.discovery)
+        self.jobs={}
+        self.cache={}
+        self.clients = {}
+        self.tickets = {}
+        self.sent = set()
+        self.paused = set()
+        self.lock = asyncio.Lock()
+        self.next_probe={}
+        self.failures={}
+        self.link_status={}
+        self.last_seen={}
+        self.interruptions={}
+        self.managed=False
+        self.startup=""
+        self.retry_login=asyncio.Event()
+
+    def read_blocked(self):
+        return self.pipeline.policy.reason() if self.managed else ''
+
+    def read_limit(self,handle,exc,stage):
+        if not self.managed:
+            self.pause(handle)
+            return
+        self.pipeline.policy.limit(exc,stage)
+        # Discard scheduled writes. Never replay a reaction after a pause.
+        self.jobs.clear()
+        if self.discovery.get('sender'):
+            self.discovery.put('sender','')
+        self.next_probe[handle]=time.monotonic()+self.pipeline.policy.remaining()+90
+
+    async def check_link(self,handle):
+        """Check the existing session only. Never start a new login or replay a write."""
+        now=time.monotonic()
+        if self.read_blocked() or handle not in self.clients or handle in self.paused or now<self.next_probe.get(handle,0):
+            return
+        async with self.lock:
+            if self.read_blocked() or handle not in self.clients or handle in self.paused:
+                return
+            uid,client=self.clients[handle]
+            try:
+                if not client.is_connected():
+                    await asyncio.wait_for(client.connect(),20)
+                me=await asyncio.wait_for(client.get_me(),12)
+                if not me or me.id!=uid or username(me)!=handle:
+                    self.pause(handle)
+                    self.link_status[handle]='Нужен повторный вход. Проверьте аккаунт.'
+                    return
+            except (errors.FloodWaitError,errors.PeerFloodError) as exc:
+                self.read_limit(handle,exc,'Проверка соединения')
+                if not self.managed:
+                    self.link_status[handle]='Пауза по ограничению Telegram'
+                return
+            except (errors.UnauthorizedError,errors.AuthKeyNotFound,errors.AuthKeyDuplicatedError):
+                self.pause(handle)
+                self.link_status[handle]='Сеанс недействителен. Нужен вход.'
+                return
+            except (OSError,asyncio.TimeoutError,errors.RPCError):
+                attempts=min(self.failures.get(handle,0)+1,6)
+                self.failures[handle]=attempts
+                delay=min(300,10*2**(attempts-1))
+                self.next_probe[handle]=time.monotonic()+delay
+                self.link_status[handle]=f'Восстанавливаю связь. Проверка через {delay} с'
+                if client.is_connected() and attempts>=2:
+                    try:
+                        await asyncio.wait_for(client.disconnect(),10)
+                    except (OSError,asyncio.TimeoutError,errors.RPCError):
+                        pass
+                return
+            self.next_probe[handle]=time.monotonic()+90
+            self.failures.pop(handle,None)
+            self.link_status.pop(handle,None)
+            self.last_seen[handle]=int(time.time())
+
+    async def maintain_links(self):
+        while True:
+            for handle in list(self.clients):
+                try:
+                    await self.check_link(handle)
+                except Exception:
+                    self.link_status[handle]='Ошибка проверки связи. Следующая попытка через минуту'
+                    self.next_probe[handle]=time.monotonic()+60
+            await asyncio.sleep(10)
+
+    async def supervise(self,name,run,*args):
+        while True:
+            try:
+                await run(*args)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                pass
+            self.interruptions[name]=int(time.time())
+            await asyncio.sleep(30)
+
+    async def run(self, action, data):
+        if action == 'accounts':
+            return dict(handles=list(self.clients),paused=list(self.clients) if self.read_blocked() else list(self.paused),version=3,
+                        recovery=1,policy=self.pipeline.policy.snapshot(),
+                        managed=self.managed,startup=self.read_blocked() or self.startup,links=dict(self.link_status),lastSeen=dict(self.last_seen),
+                        interruptions=dict(self.interruptions),discovery=True,research=True,
+                        jobs={k:{'handle':j['handle'],'total':len(j['authors']),
+                                 'status':j['status'],'selected':list(j['authors']),'next':int(min(j['authors'].values()))}
+                              for k,j in self.jobs.items()})
+        # A stop can interrupt a running series after its current request.
+        if action=='retry-read' and self.managed:
+            async with self.lock:
+                policy=self.pipeline.policy
+                if data.get('confirmed') is not True or not policy.manual() or policy.remaining():
+                    raise Problem('Повтор сейчас недоступен.')
+                policy.save(code='',until=0,stage='',seconds=0)
+                self.pipeline.status='Проверяю подключение'
+                if not self.clients:
+                    self.retry_login.set()
+                else:
+                    self.next_probe.clear()
+                return {'retry':True}
+        if action=='research':
+            return dict(self.pipeline.view(),startup=self.read_blocked() or self.startup)
+        if action=='research-sources':
+            items=data.get('items')
+            if not isinstance(items,list) or len(items)>500:
+                raise Problem('Укажите до 500 открытых площадок.')
+            if self.discovery.get('research') in self.clients:
+                self.discovery.add(items)
+            return dict(self.pipeline.view(),startup=self.read_blocked() or self.startup)
+        if action=='research-stop':
+            self.discovery.put('research','')
+            self.pipeline.policy.save(installed=True)
+            self.pipeline.status='Выключен'
+            return {'stopped':True}
+        if action=='discovery-stop':
+            self.discovery.put('sender','')
+            self.discovery.status='Остановлено'
+            return {'stopped':True}
+        if action=='sources':
+            return self.discovery.view()
+        if action=='stop-author':
+            author=data.get('author')
+            if not isinstance(author,str) or not re.fullmatch(NAME,author):
+                raise Problem('Укажите имя контакта.')
+            self.update_due(author,0)
+            return {'stopped':True}
+        if action=='stop':
+            self.jobs.pop(data.get('owner'),None)
+            return {'stopped':True}
+        async with self.lock:
+            handle = data.get('handle')
+            if action=='cycles':
+                return dict(progress=self.ledger.progress(),found=self.ledger.found())
+            if action=='history':
+                return {'events':self.ledger.history()}
+            if self.read_blocked():
+                raise Problem(self.read_blocked())
+            if self.managed and action in ('start','discovery-start','react','review','series'):
+                raise Problem('На этом Mac включён режим поиска без реакций и просмотров историй.')
+            if not isinstance(handle, str) or handle not in self.clients or handle in self.paused:
+                raise Problem('Этот рабочий профиль не подключён или приостановлен.')
+            uid, client = self.clients[handle]
+            try:
+                me = await client.get_me()
+                if not me or me.id != uid or (me.username or '').lower() != handle:
+                    raise Problem('Имя или владелец аккаунта изменились. Подключите его заново.')
+                if action=='research-start':
+                    self.discovery.put('research',handle)
+                    return {'started':True}
+                if action=='discovery-start':
+                    if data.get('confirmed') is not True:
+                        raise Problem('Подтвердите запуск поиска.')
+                    self.discovery.put('sender',handle)
+                    self.discovery.status='Ожидает проверки в течение пяти минут'
+                    return {'started':True}
+                if action=='people':
+                    q=data.get('query')
+                    if not isinstance(q,str) or not 3<=len(q.strip())<=60:
+                        raise Problem('Укажите от 3 до 60 символов.')
+                    result=await client(functions.contacts.SearchRequest(q=q.strip(),limit=15))
+                    ids={u.user_id for u in result.results if isinstance(u,types.PeerUser)}
+                    return {'items':[dict(name=username(u),title=' '.join(filter(None,[u.first_name,u.last_name]))[:100] or username(u))
+                          for u in result.users if isinstance(u,types.User) and u.id in ids and u.id!=uid
+                          and username(u) and not (u.scam or u.bot or u.deleted or u.fake or u.restricted)][:15]}
+                if action=='search':
+                    q=data.get('query')
+                    if not isinstance(q,str): raise Problem('Укажите тему поиска.')
+                    key=(uid,q.strip().casefold())
+                    self.cache={k:v for k,v in self.cache.items() if v[0]>time.monotonic()}
+                    if key not in self.cache:
+                        items=await search_public(client,q,CHANNEL)
+                        self.cache[key]=(time.monotonic()+900,items)
+                    return {'items':self.cache[key][1]}
+                if action=='match':
+                    return {'names':await match_contacts(client,data.get('numbers'))}
+                if action=='start':
+                    owner,names=data.get('owner'),data.get('names')
+                    if (owner not in ('anton','valeria','business','expert','specialist','found') or data.get('confirmed') is not True
+                        or not isinstance(names,list) or not names or len(names)>10000
+                        or any(not isinstance(n,str) or not re.fullmatch(NAME,n)
+                               or n in (CHANNEL,handle) for n in names)
+                        or data.get('fallback') not in (None,*EMOJI)):
+                        raise Problem('Сверьте владельца списка, контакты и подтверждение.')
+                    if owner in self.jobs:
+                        raise Problem('Сначала остановите действующее расписание.')
+                    if owner=='found' and not set(names).issubset(self.ledger.found()):
+                        raise Problem('Проверьте список найденных авторов.')
+                    progress=self.ledger.progress()
+                    now=time.time()
+                    active={n for j in self.jobs.values() for n in j['authors']}
+                    authors={n:max(now,progress.get(n,{}).get('due',0)) for n in names
+                             if n not in active and progress.get(n,{}).get('visits',0)<VISITS}
+                    if not authors:
+                        raise Problem('Все выбранные контакты уже в расписании или завершили цикл.')
+                    self.jobs[owner]=dict(handle=handle,authors=authors,
+                                          fallback=data.get('fallback'),status='Ожидает проверки')
+                    return {'started':True}
+                if action=='series':
+                    author,anchor=parse_story(data.get('url'))
+                    person=await self.person(client,author,uid)
+                    items,read=await active_stories(client,person,self.ledger,self.sent)
+                    return dict(peer=str(person.id),stories=[dict(id=i.id,read=i.id<=read,
+                                emoji=suggestion(i.caption)) for i in items])
+                if action == 'apply':
+                    return await self.apply(client, data)
+                if action == 'count':
+                    response = await client(functions.channels.GetFullChannelRequest(CHANNEL))
+                    n = response.full_chat.participants_count
+                    if n is None:
+                        raise Problem('Число подписчиков недоступно.')
+                    return {'total': n}
+                if action in ('review','react'):
+                    return await self.story(client, data, action, uid)
+                raise Problem('Неизвестная операция.')
+            except (errors.FloodWaitError, errors.PeerFloodError) as exc:
+                self.read_limit(handle,exc,'Запрос из панели')
+                raise Problem(self.read_blocked() or 'Профиль приостановлен. Проверьте подключение.')
+
+    def pause(self,handle):
+        self.paused.add(handle)
+        self.link_status[handle]='Аккаунт приостановлен. Проверьте журнал.'
+        if self.discovery.get('research')==handle:
+            self.discovery.put('research','')
+        if self.discovery.get('sender')==handle:
+            self.discovery.put('sender','')
+            self.discovery.status='Аккаунт приостановлен'
+        self.jobs={k:j for k,j in self.jobs.items() if j['handle']!=handle}
+
+    async def person(self,client,author,uid):
+        person=await client.get_entity('@'+author)
+        if (not isinstance(person,types.User) or person.bot or person.deleted or person.id==uid
+                or username(person)!=author or author==CHANNEL):
+            raise Problem('Подходит только личная история другого пользователя.')
+        return person
+
+    async def deliver(self,client,handle,author,person,sid,emoji,origin,first=False):
+        if self.ledger.blocked(person.id,sid) or (person.id,sid) in self.sent:
+            raise Problem('Эта история уже обработана.')
+        row=self.ledger.begin(handle,author,person.id,sid,emoji,origin)
+        self.sent.add((person.id,sid))
+        try:
+            await client(functions.stories.SendReactionRequest(person,sid,types.ReactionEmoji(emoji)))
+        except (errors.FloodWaitError,errors.PeerFloodError):
+            self.ledger.finish(row,'error','Ограничение Telegram')
+            raise
+        except errors.RPCError as exc:
+            self.ledger.finish(row,'error','Telegram отклонил реакцию')
+            raise Problem('Telegram отклонил реакцию.') from exc
+        if first:
+            step,due=self.ledger.confirm_visit(person.id,row)
+            return dict(sent=True,step=step,due=due)
+        self.ledger.finish(row,'sent')
+        return {'sent':True}
+
+    def update_due(self,author,due):
+        for owner,job in list(self.jobs.items()):
+            if author not in job['authors']:
+                continue
+            if due:
+                job['authors'][author]=due
+            else:
+                job['authors'].pop(author)
+                if not job['authors']:
+                    self.jobs.pop(owner)
+
+    async def tick(self):
+        async with self.lock:
+            now=time.time()
+            choices=[(j,n) for j in self.jobs.values() for n,t in j['authors'].items() if t<=now]
+            if not choices: return
+            job,author=random.choice(choices)
+            handle=job['handle']
+            job['authors'][author]=now+6*3600
+            if handle not in self.clients or handle in self.paused:
+                self.pause(handle)
+                return
+            uid,client=self.clients[handle]
+            step=0
+            sending=False
+            try:
+                me=await client.get_me()
+                if not me or me.id!=uid or username(me)!=handle:
+                    self.pause(handle)
+                    return
+                person=await self.person(client,author,uid)
+                try:
+                    self.ledger.bind_author(author,person.id)
+                except Problem:
+                    self.update_due(author,0)
+                    return
+                if self.ledger.step(person.id)>=VISITS:
+                    self.update_due(author,0)
+                    return
+                due=self.ledger.due(person.id)
+                if due>now:
+                    self.update_due(author,due)
+                    job['status']='@'+author+' · пауза между визитами'
+                    return
+                items,_=await active_stories(client,person,self.ledger,self.sent)
+                if author not in job['authors'] or not any(j is job for j in self.jobs.values()):
+                    return
+                random.shuffle(items)
+                count=skipped=0
+                for item in items:
+                    if author not in job['authors'] or not any(j is job for j in self.jobs.values()):return
+                    if item.expire_date<=datetime.now(timezone.utc):continue
+                    emoji=suggestion(item.caption,job['fallback'])
+                    if not emoji:
+                        if not self.ledger.db.execute(
+                            "SELECT 1 FROM reactions WHERE peer=? AND story=? AND status='review' AND handle=?",
+                            (person.id,item.id,handle)).fetchone():
+                            row=self.ledger.begin(handle,author,person.id,item.id,'','schedule')
+                            self.ledger.finish(row,'review','Проверьте сюжет вручную')
+                        skipped+=1
+                        continue
+                    try:
+                        sending=True
+                        result=await self.deliver(client,handle,author,person,item.id,emoji,'schedule',first=count==0)
+                        sending=False
+                        if not count:
+                            step=result['step']
+                            if result['due']:
+                                self.update_due(author,result['due'])
+                    except Problem:
+                        job['status']='@'+author+' · серия остановлена, проверьте журнал'
+                        return
+                    count+=1
+                if not count:
+                    self.update_due(author,self.ledger.wait_for_story(person.id))
+                    job['status']=f'@{author} · ждём новую историю · проверить вручную {skipped}'
+                    return
+                job['status']=f'@{author} · визит {step} из {VISITS} · отправлено {count} · проверить {skipped}'
+            except (errors.FloodWaitError,errors.PeerFloodError):
+                self.pause(handle)
+            except (ValueError,Problem):
+                job['status']='@'+author+' · проверьте автора или историю'
+            except (OSError,asyncio.TimeoutError,errors.ServerError):
+                if sending:
+                    self.pause(handle)
+                else:
+                    if author in job['authors']:
+                        job['authors'][author]=time.time()+300
+                    job['status']='Нет связи. Проверим через пять минут.'
+            except Exception:
+                # An uncertain send must not trigger another attempt.
+                self.pause(handle)
+            finally:
+                if step==VISITS:
+                    self.update_due(author,0)
+
+    async def worker(self):
+        while True:
+            await asyncio.sleep(60)
+            try:
+                await asyncio.wait_for(self.tick(),45)
+            except asyncio.TimeoutError:
+                for j in list(self.jobs.values()): self.pause(j['handle'])
+
+    async def apply(self, client, data):
+        name, about = data.get('name'), data.get('text')
+        if data.get('confirmed') is not True:
+            raise Problem('Оформление требует подтверждения.')
+        if not isinstance(name,str) or not name.strip() or len(name)>64 or not isinstance(about,str):
+            raise Problem('Проверьте имя и описание.')
+        invite = data.get('invite','')
+        if invite:
+            if not isinstance(invite,str) or not re.fullmatch(r'https://t\.me/\+[A-Za-z0-9_-]{8,40}',invite):
+                raise Problem('Используйте дополнительную ссылку от администратора канала.')
+            target = await client.get_entity('@'+CHANNEL)
+            info = await client(functions.messages.CheckChatInviteRequest(invite.split('+')[1]))
+            chat = getattr(info,'chat',None)
+            if not isinstance(chat,types.Channel) or chat.id != target.id or not chat.broadcast:
+                raise Problem('Адрес канала не подтверждён. Уберите ссылку или проверьте её после подписки рабочего профиля.')
+        bio = about.strip()+'\n'+(invite or '@'+CHANNEL)
+        if not about.strip() or len(bio.encode('utf-16-le'))//2 > 70 or re.search(r'[@\n\r]|https?://|t\.me/', about, re.I):
+            raise Problem('Введите короткое описание без ссылок и переносов.')
+        photo = photo_bytes(data.get('photo'))
+        await client(functions.account.UpdateProfileRequest(first_name=name.strip(), last_name='', about=bio))
+        if photo:
+            try:
+                uploaded = await client.upload_file(photo, file_name='avatar.jpg')
+                await client(functions.photos.UploadProfilePhotoRequest(file=uploaded))
+            except (errors.FloodWaitError, errors.PeerFloodError):
+                self.pause(data['handle'])
+                raise Problem('Текст сохранён. Telegram ограничил загрузку фото. Профиль приостановлен.')
+            except Exception:
+                raise Problem('Текст сохранён. Загрузку фото подтвердить не удалось, проверьте Telegram.')
+        return {'applied':True}
+
+    async def story(self, client, data, action, uid):
+        handle, sid = parse_story(data.get('url'))
+        emoji = data.get('emoji')
+        if emoji not in ('❤️','🔥','👏','👍') or handle in (CHANNEL, data['handle']):
+            raise Problem('Проверьте автора и реакцию.')
+        now = time.monotonic()
+        self.tickets = {k:v for k,v in self.tickets.items() if v[0] > now}
+        ticket = None
+        if action == 'react':
+            ticket = self.tickets.pop(str(data.get('ticket')), None)
+            if not ticket or ticket[1:5] != (uid,handle,sid,emoji):
+                raise Problem('Сначала подтвердите выбранную историю и реакцию заново.')
+        person=await self.person(client,handle,uid)
+        if data.get('peer') and data['peer']!=str(person.id):
+            raise Problem('Автор изменился. Проверьте ссылку.')
+        key = (person.id,sid)
+        if key in self.sent or self.ledger.blocked(*key) or (ticket and ticket[5] != person.id):
+            raise Problem('Автор изменился или история уже обработана.')
+        found = await client(functions.stories.GetStoriesByIDRequest(person,[sid]))
+        item = next((s for s in found.stories if isinstance(s, types.StoryItem) and s.id == sid),None)
+        if not item or not item.public or item.expire_date <= datetime.now(timezone.utc) or item.sent_reaction:
+            raise Problem('История закрыта, истекла или реакция уже поставлена.')
+        if action == 'review':
+            token = secrets.token_urlsafe(24)
+            self.tickets[token] = (now+120,uid,handle,sid,emoji,person.id)
+            return {'ticket':token,'peer':str(person.id)}
+        return await self.deliver(client,data['handle'],handle,person,sid,emoji,'panel')
+
+
+class LocalHandler(BaseHTTPRequestHandler):
+    timeout=12
+    def log_message(self, *args):
+        pass
+
+    def reply(self,code,body,kind='application/json'):
+        self.send_response(code)
+        self.send_header('Content-Type',kind+'; charset=utf-8')
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Frame-Options','DENY')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.end_headers()
+        self.wfile.write(body.encode('utf-8'))
+
+    def do_GET(self):
+        if self.path != '/' or self.headers.get('Host') != f'127.0.0.1:{PORT}':
+            return self.reply(404,'{}')
+        page = Path(__file__).with_name('index.html').read_text('utf-8')
+        self.reply(200,page.replace('__LOCAL_KEY__',self.server.token),'text/html')
+
+    def do_POST(self):
+        if (not valid_origin(self.headers.get('Host'),self.headers.get('Origin'),PORT)
+                or self.headers.get('X-TSM') != self.server.token
+                or self.headers.get_content_type() != 'application/json'):
+            return self.reply(403,'{}')
+        try:
+            n=int(self.headers.get('Content-Length',0))
+            if not 0 < n <= 600000:
+                raise Problem('Запрос слишком большой.')
+            data=json.loads(self.rfile.read(n))
+            if not isinstance(data,dict):
+                raise Problem('Ошибка формата.')
+            job=self.server.gateway.run(self.path[1:],data)
+            result=asyncio.run_coroutine_threadsafe(asyncio.wait_for(job,35),self.server.loop).result(40)
+            return self.reply(200,json.dumps(result))
+        except Problem as ex:
+            message=str(ex)
+        except Exception:
+            message='Нет подтверждения от Telegram. Проверьте сеть и результат в приложении перед повтором.'
+        self.reply(400,json.dumps({'error':message}))
+
+
+def read_credentials():
+    print('Ввод скрыт. Вставляйте каждое значение один раз, затем нажимайте Enter.')
+    while True:
+        raw=getpass.getpass('App api_id с my.telegram.org (только цифры) ').strip()
+        # Telegram передаёт api_id как положительное 32-битное знаковое число.
+        if re.fullmatch(r'[0-9]{1,10}',raw) and 0 < int(raw) <= 2147483647:
+            api_id=int(raw)
+            break
+        half=len(raw)//2
+        if raw and raw[:half]==raw[half:]:
+            print('Похоже, api_id вставлен дважды. Скопируйте App api_id и вставьте один раз.')
+        else:
+            print('Проверьте App api_id. Нужен номер приложения из верхней строки Credentials.')
+    while True:
+        key=getpass.getpass('App api_hash с my.telegram.org (скрыт) ').strip()
+        if re.fullmatch(r'[a-fA-F0-9]{32}',key):
+            return api_id,key
+        print('Проверьте App api_hash. Скопируйте все 32 символа второй кнопкой Copy и вставьте один раз.')
+
+
+def make_client(session,api_id,api_hash):
+    return TelegramClient(session,api_id,api_hash,device_model='TSM local pilot',
+                          flood_sleep_threshold=0,request_retries=0,connection_retries=1)
+
+async def login(gateway, api_id, api_hash, fixed_handle=None):
+    username=fixed_handle or input('Имя специального рабочего аккаунта @').strip().lstrip('@').lower()
+    if not re.fullmatch(NAME,username) or username in gateway.clients or username==CHANNEL:
+        print('Укажите уникальное имя рабочего пользователя Telegram.')
+        return
+    if not fixed_handle and input('Подтвердите, что это выделенный рабочий аккаунт без прав на канал (да/нет) ').strip().lower()!='да':
+        return
+    client=make_client(MemorySession(),api_id,api_hash)
+    try:
+        phone=getpass.getpass('Номер рабочего аккаунта с кодом страны (скрыт) ')
+        await client.connect()
+        await client.send_code_request(phone)
+        try:
+            await client.sign_in(phone,code=getpass.getpass('Код Telegram (скрыт) ').strip())
+        except errors.SessionPasswordNeededError:
+            await client.sign_in(password=getpass.getpass('Пароль двухэтапной проверки (скрыт) '))
+        me=await client.get_me()
+        if not me or me.bot or (me.username or '').lower()!=username:
+            raise Problem('Имя не совпало. Аккаунт не добавлен.')
+        target=await client.get_entity('@'+CHANNEL)
+        if not isinstance(target,types.Channel) or not target.broadcast or target.creator or target.admin_rights:
+            raise Problem('Нужен аккаунт без прав владельца или администратора канала.')
+        gateway.clients[username]=(me.id, client)
+        print('Подключён @'+username)
+    finally:
+        if username not in gateway.clients:
+            await logout(client)
+
+
+async def logout(client):
+    try:
+        if client.is_connected() and await client.is_user_authorized():
+            if not await asyncio.wait_for(client.log_out(),10):
+                print('Проверьте сеанс TSM local pilot в разделе «Устройства» Telegram.')
+    except Exception:
+        print('Не удалось подтвердить выход. Проверьте раздел «Устройства» Telegram.')
+    finally:
+        await client.disconnect()
+
+
+async def serve(g,server,stop=None):
+    server.gateway=g
+    server.loop=asyncio.get_running_loop()
+    server.token=secrets.token_urlsafe(32)
+    import threading
+    thread=threading.Thread(target=server.serve_forever,daemon=True)
+    thread.start()
+    loops=[('network',g.maintain_links,()),('research',g.pipeline.loop,(g,))]
+    if not g.managed:
+        loops.extend([('worker',g.worker,()),('discovery',g.discovery.loop,(g,CHANNEL))])
+    tasks=[asyncio.create_task(g.supervise(name,run,*args)) for name,run,args in loops]
+    if sys.platform=='darwin' and (g.clients or g.managed):
+        try:
+            subprocess.Popen(['/usr/bin/caffeinate','-s','-w',str(os.getpid())],
+                             stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        except OSError:
+            print('Не удалось включить защиту от сна при питании от сети.')
+    url=f'http://127.0.0.1:{PORT}/'
+    try:
+        if stop is None:
+            print('Панель',url)
+            webbrowser.open(url)
+            await asyncio.get_running_loop().run_in_executor(None,input,'Для выхода из всех подключённых аккаунтов и остановки нажмите Enter.\n')
+        else:
+            await stop.wait()
+    finally:
+        for task in tasks:task.cancel()
+        await asyncio.gather(*tasks,return_exceptions=True)
+        await asyncio.to_thread(server.shutdown)
+
+async def main():
+    g=Gateway(Ledger.personal())
+    try:
+        with ThreadingHTTPServer(('127.0.0.1',PORT),LocalHandler) as server:
+            print('При открытии без входа работают оформление, журнал и расчёт. Данные входа в панели не запрашиваются.')
+            if input('Подключить готовые рабочие аккаунты Telegram? [да/нет] ').strip().lower()=='да':
+                api_id,api_hash=read_credentials()
+                while True:
+                    try:
+                        await login(g,api_id,api_hash)
+                    except Problem as err:
+                        print(err)
+                    except errors.ApiIdInvalidError:
+                        print('Telegram отклонил параметры приложения. Скопируйте оба значения из одного приложения.')
+                        api_id,api_hash=read_credentials()
+                        continue
+                    except (errors.FloodWaitError,errors.PeerFloodError):
+                        print('Telegram запросил паузу. Вход остановлен.')
+                        break
+                    except Exception:
+                        print('Не удалось войти. Проверьте доступность Telegram и данные входа.')
+                    if input('Подключить ещё один рабочий аккаунт? [да/нет] ').strip().lower()!='да':
+                        break
+            config=Path(__file__).with_name('discovery.local.json')
+            if config.exists() and not g.discovery.get('initialized'):
+                sender=json.loads(config.read_text('utf-8')).get('handle')
+                if sender in g.clients:
+                    g.discovery.put('sender',sender)
+                    g.discovery.put('initialized',1)
+            if g.discovery.get('sender') in g.clients:
+                print('Поиск публичных приглашений и отправка сердечек по просьбе авторов включены. Остановка в разделе «Аудитория».')
+            if not g.discovery.get('research_initialized') and config.exists():
+                sender=json.loads(config.read_text('utf-8')).get('handle')
+                if sender in g.clients and sender==g.discovery.get('sender'):
+                    g.discovery.put('research',sender)
+                    g.discovery.put('research_initialized',1)
+            await serve(g,server)
+    finally:
+        await asyncio.gather(*(logout(c) for _,c in g.clients.values()))
+
+
+if __name__=='__main__':
+    try: asyncio.run(main())
+    except (KeyboardInterrupt,EOFError): print('\nПанель остановлена.')
+    except sqlite3.Error: print('Не удалось открыть журнал реакций. Проверьте доступ к домашней папке.')
+    except OSError: print('Не удалось запустить панель. Проверьте, не занято ли локальное подключение.')
+    except ValueError: print('Проверьте числовой api_id.')

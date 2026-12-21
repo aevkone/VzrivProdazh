@@ -1,0 +1,1751 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Рост канала · The Start Machine</title>
+<script id="model">
+const channel='kontentkotoriiprodaet'
+function normalize(value){
+  const n=value.trim().replace(/^@/,'').toLowerCase()
+  if(!/^[a-z][a-z0-9_]{3,30}[a-z0-9]$/.test(n)||n===channel)throw Error('Нужно имя пользователя Telegram из 5–32 символов, без ссылок и пробелов.')
+  return n
+}
+function bio(text,invite=''){return text.trim()+'\n'+(invite||'@'+channel)}
+function dateOffset(date,n){
+  return new Date(Date.parse(date+'T00:00:00Z')+86400000*n).toISOString().slice(0,10)
+}
+function compute(plan,rows,today){
+  const {start,base,goal,loss,other,profile,channel,join,reach}=plan
+  const stop=dateOffset(start,30)
+  const elapsed=Math.max(0,Math.min(30,Math.round((Date.parse(today)-Date.parse(start))/86400000)))
+  const data=rows.filter(r=>r.date>=start&&r.date<stop&&r.date<=today).sort((a,b)=>a.date.localeCompare(b.date))
+  const net=data.length?data[data.length-1].total-base:0
+  const remaining=Math.max(0,goal-net)
+  const rate=profile*channel*join/1e6
+  const need=Math.max(0,remaining+loss-other)
+  const required=!need?0:rate?Math.ceil(need/rate-1e-8):null
+  const days=30-elapsed
+  const daily=required!==null&&days?Math.ceil(required/days):null
+  const raw=reach*days*rate,estimated=Math.round(raw)
+  const visits=raw>=need?0:join?Math.ceil((need-raw)*100/join-1e-8):null
+  return {stop,days,data,net,remaining,rate,required,daily,estimated,visits,end:base+goal,
+    gap:Math.max(0,need-estimated),elapsed}
+}
+</script>
+<style>
+:root{color-scheme:dark;--bg:#111214;--card:#1b1c20;--line:#313238;--muted:#acafb9;--orange:#ff8755;--green:#99dcc2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#f6f5f2;font:15px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+header{border-bottom:1px solid var(--line);background:#151619}
+.wrap{max-width:1220px;margin:auto;padding:0 36px}
+.row,.h,.brand,nav,header .wrap{display:flex;align-items:center;gap:12px}
+.h,header .wrap{justify-content:space-between}
+.brand{font-size:17px;font-weight:700;letter-spacing:-.6px;white-space:nowrap;gap:9px}
+.brand svg{color:var(--orange);width:35px}
+nav{gap:26px}
+button,input,textarea,select{font:inherit;color:inherit}
+button,a{cursor:pointer;transition:background .16s,color .16s,border-color .16s}
+button,.button{font-weight:550;font-size:14px;background:#28292f;border:1px solid #393a40;padding:10px 15px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.35;text-decoration:none;color:#f6f5f2}
+button:hover,.button:hover{background:#36373d}
+button:disabled{opacity:.5;cursor:default}
+.primary{color:#24140b;background:var(--orange);border-color:transparent}
+.primary:hover{background:#ffa275}
+nav button,.link{border:0;background:none;color:var(--muted);padding:0}
+nav button{padding:24px 0;border-radius:0;border-bottom:2px solid transparent}
+nav button.active{border-color:var(--orange);color:white}
+nav button:hover,.link:hover{background:none;color:white}
+.link{color:var(--orange)}
+small,.muted,label{font-size:13px;color:var(--muted)}
+.status{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.dot{width:7px;height:7px;border-radius:100%;display:inline-block;background:var(--muted)}
+.online,.green{color:var(--green)}.online .dot{background:var(--green)}
+main.wrap{padding-top:32px;padding-bottom:60px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(28px,3vw,37px);letter-spacing:-1.35px;line-height:1.18}
+h2{font-size:20px;letter-spacing:-.55px;font-weight:600}
+h3{font-size:16px;letter-spacing:-.2px}
+a{color:var(--orange);text-decoration:none}
+a:hover{text-decoration:underline}
+.subline{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px;color:var(--muted);flex-wrap:wrap}
+.subline a{color:inherit;display:flex;align-items:center;gap:6px}
+.actions,.flex{display:flex;flex-wrap:wrap;gap:9px}
+.grid{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;margin-top:22px}
+.equal{grid-template-columns:1fr 1fr}
+.stack{display:grid;gap:16px;align-content:start}
+.card,dialog{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px;min-width:0}
+.card{display:flex;flex-direction:column;gap:18px}
+.card h2+small{display:block;margin-top:5px}
+.big{font-size:46px;line-height:1.12;letter-spacing:-1.9px;font-weight:600}
+.big span{font-size:23px;letter-spacing:-.5px;font-weight:450;color:var(--muted)}
+.tag{font-size:12px;color:#ffab87;background:#38271f;border-radius:6px;padding:4px 9px;white-space:nowrap}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart{margin-top:auto}
+.stats{border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding-top:17px;gap:12px}
+.stats strong{font-size:22px;font-weight:550;display:block;letter-spacing:-.65px}
+.funnel{display:grid;gap:14px}
+.frow{display:grid;grid-template-columns:32px 1fr auto;align-items:center;gap:12px}
+.frow .bar{background:#34353b;border-radius:8px;height:5px;margin-top:7px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--orange);border-radius:8px}
+.num{font-size:19px;font-weight:600;letter-spacing:-.4px}
+.mark{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;color:var(--orange);background:#362822}
+.mark svg,.ico{width:18px;height:18px;flex-shrink:0}
+.note{padding:14px 16px;border:1px solid #4d3a32;background:#2c231f;border-radius:12px;font-size:14px;color:#f2d4c7}
+.note strong{color:#ff9b70}
+.bottom{margin-top:auto}
+p{max-width:72ch;overflow-wrap:anywhere}
+.desc{font-size:14px;color:#c0c2ca}
+.rule{border-top:1px solid var(--line);padding-top:16px}
+.empty{padding:15px 0;display:grid;justify-items:start;gap:10px}
+input,select,textarea{width:100%;border:1px solid #424349;border-radius:9px;background:#141518;padding:11px 12px;color:#fff;outline:none;display:block;min-width:0;font-size:15px;margin-top:6px}
+input:focus,select:focus,textarea:focus{border-color:var(--orange)}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--orange);margin:2px 0 0;flex-shrink:0}
+label.check{display:flex;gap:10px;align-items:flex-start;color:#dfdfe2}
+label{display:block;min-width:0}
+fieldset{padding:0;margin:0;border:none;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:15px}
+dialog{color:inherit;width:min(520px,94%);max-height:92dvh;overflow-y:auto;box-shadow:0 18px 90px #0009}
+dialog::backdrop{background:#020306bd;backdrop-filter:blur(5px)}
+dialog .stack{margin-top:19px}
+.preview{display:flex;flex-direction:column;align-items:center;text-align:center;background:#13161c;padding:23px 15px;border-radius:12px;gap:5px;overflow-wrap:anywhere}
+.preview h2,.preview p{max-width:100%}
+.preview a,.blue{color:#75bdff}
+.avatar{display:grid;place-items:center;border-radius:50%;width:44px;height:44px;flex-shrink:0;background:#36373e;color:#ffa07a;font-size:19px;font-weight:600;object-fit:cover}
+.preview .avatar{width:92px;height:92px;font-size:34px;background:linear-gradient(130deg,#a74829,#f78753);color:white;margin-bottom:8px}
+.preview p{white-space:pre-wrap;margin-top:8px;font-size:14px}
+.record{display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
+.record+.record{border-top:1px solid var(--line);padding-top:14px}
+.record>*{min-width:0}
+.record button{padding:8px 11px}
+details{font-size:14px;color:#c5c6cf}
+summary{cursor:pointer;color:#f6f5f2;font-weight:550}
+details p{margin:10px 0}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#f9f4ed;color:#161616;padding:13px 22px;border-radius:12px;box-shadow:0 6px 45px #000a;width:max-content;max-width:90%;z-index:10}
+.error{color:#ffab94;font-size:14px}
+[hidden]{display:none!important}
+.table{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left}
+td,th{padding:12px 12px 12px 0;border-bottom:1px solid var(--line)}
+th{font-size:13px;font-weight:500;color:var(--muted)}
+td:last-child{text-align:right}
+.val{display:flex;align-items:baseline;gap:8px}
+hr{border:none;border-top:1px solid var(--line);width:100%;margin:0}
+@media(max-width:900px){.wrap{padding:0 20px}header .wrap{flex-wrap:wrap;padding-top:16px;gap:4px}nav{width:100%;order:3;gap:20px;overflow:auto}nav button{padding:14px 0;white-space:nowrap} .grid{grid-template-columns:1fr}.card{padding:20px}.pagehead{flex-wrap:wrap;gap:17px}.chart{max-width:680px}.status{font-size:12px}}
+@media(max-width:520px){.wrap{padding:0 14px}main.wrap{padding-top:22px}.brand{font-size:15px}.brand svg{width:29px}nav{justify-content:space-between;gap:10px}nav button{font-size:13px}.grid{gap:14px;margin-top:16px}.card,dialog{padding:16px;gap:14px}.stats{gap:6px}.stats strong{font-size:19px}.stats small,.subline,.tag{font-size:12px}.big{font-size:37px}.big span{font-size:19px}.record{flex-wrap:wrap}.h{flex-wrap:wrap;gap:8px}h2{font-size:18px}.frow{gap:9px;font-size:14px}.num{font-size:17px}fieldset{gap:10px}.actions{width:100%}.actions>*{flex:1;padding:10px 7px}.status{max-width:42%}input,select,textarea{font-size:16px}.chart{padding:7px 0} .record .row{max-width:100%;overflow-wrap:anywhere}.row>div{min-width:0}}
+.space{margin-top:20px}
+.metrics{border:0;padding:0;gap:12px}
+.metrics>div{background:#141519;border-radius:12px;padding:14px 18px}
+.metrics strong{font-size:30px;color:var(--green)}
+.entry,.filters,.contactGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+.entry{grid-template-columns:1fr 1.25fr 1.8fr .65fr 1.15fr;padding:15px 0;align-items:center;overflow-wrap:anywhere;border-bottom:1px solid var(--line);font-size:14px}
+.entry small{display:block;margin-top:3px}
+.entry.labels{font-size:13px;color:var(--muted);padding:4px 0 11px}
+.symbol{font-size:22px}
+.scrollNames{max-height:160px;overflow:auto;overflow-wrap:anywhere}
+.contactGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.contactGrid .record{padding:9px;border:1px solid var(--line);border-radius:8px;flex-wrap:wrap}
+nav{gap:16px}
+nav button{white-space:nowrap}
+textarea{resize:vertical}
+@media(max-width:1100px){
+  header .wrap{flex-wrap:wrap;padding-top:12px}
+  nav{order:3;flex:0 0 100%;min-width:0;gap:12px;flex-wrap:wrap}
+  nav button{padding:9px 0}
+  .filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:720px){
+  nav{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 6px}
+  nav button{white-space:normal;font-size:13px}
+  .filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .entry{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px;gap:8px}
+  .entry>div:nth-child(3){grid-column:1/3;grid-row:2}
+  .entry>div:nth-child(5){grid-column:1/-1}
+  .entry.labels{display:none}
+  .metrics>div{padding:10px 6px;text-align:center}
+  .metrics strong{font-size:24px}
+}
+</style></head>
+<body>
+<header><div class="wrap"><div class="brand"><svg viewBox="0 0 40 33" fill="currentColor"><path d="M1 3h37l-4 7H20L8 31H0l12-21H1zm23 11h8L22 31h-8z"/></svg>The Start Machine</div>
+<nav id="nav" aria-label="Разделы"></nav><div id="status" class="status"></div></div></header>
+<main id="main" class="wrap"></main><dialog id="dialog"></dialog><div id="toast" role="status" hidden></div>
+<script>
+'use strict'
+const $=s=>document.querySelector(s), main=$('#main'), dlg=$('#dialog')
+const hosted=location.protocol==='https:'
+const key='tsmGrowthV1',secret='__LOCAL_KEY__',local=location.origin==='http://127.0.0.1:18764'&&secret.length>30
+const day=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})
+const initial={plan:{start:day(),base:123,goal:1000,loss:0,other:0,profile:5,channel:20,join:15,reach:20},profiles:[],rows:[],confirmed:false}
+let state=initial,storageOK=true
+try{state=JSON.parse(localStorage.getItem(key))||initial;localStorage.setItem(key,JSON.stringify(state))}catch{storageOK=false}
+let handles=[],paused=[],page='home',toastTimer,ready=false
+const pages={home:'Обзор',profiles:'Аккаунты',story:'Истории',reactions:'История реакций',contacts:'Контакты',audience:'Аудитория',journal:'Журнал'}
+const esc=v=>String(v).replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]))
+const fmt=n=>n===null?'Нет расчёта':Number(n).toLocaleString('ru-RU',{maximumFractionDigits:5})
+const signed=n=>(n>0?'+':'')+fmt(n)
+const dateLabel=d=>new Date(d+'T12:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'})
+const calc=()=>compute(state.plan,state.rows,day())
+const available=h=>handles.includes(h)&&!paused.includes(h)
+const choices=()=>handles.filter(available).map(h=>'<option value="'+esc(h)+'">@'+esc(h)+'</option>').join('')
+const dest='<a target="_self" rel="noopener noreferrer" href="https://t.me/'+channel+'">@'+channel+' →</a>'
+const paths={user:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8 M17 8h6 M20 5v6',arrow:'M6 18 18 6 M6 6h12v12',eye:'M2 12Q12 -3 22 12Q12 27 2 12Z M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0',tg:'M2 10 22 3l-5 18-6-5-3 3v-6l9-6-8 8',plus:'M12 5v14M5 12h14',settings:'M4 7h7m4 0h5M4 17h3m4 0h9M15 7a2 2 0 1 0-4 0 2 2 0 0 0 4 0M11 17a2 2 0 1 0-4 0 2 2 0 0 0 4 0'}
+function icon(i){return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'}
+function btn(action,label,cls='',i=''){return '<button type="button" class="'+cls+'" data-act="'+action+'">'+(i?icon(i):'')+label+'</button>'}
+function notify(text){const t=$('#toast');t.hidden=false;t.textContent=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,5500)}
+function save(next,msg){
+  try{localStorage.setItem(key,JSON.stringify(next));storageOK=true}catch{throw Error('Не удалось сохранить данные. Разрешите локальное хранилище или уменьшите размер фото.')}
+  state=next;dlg.close();render();if(msg)notify(msg)
+}
+async function request(action,data={}){
+  if(!local)throw Error('Запустите Start.command для работы с Telegram.')
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),action==='accounts'?8000:45000)
+  let r,obj
+  try{
+    r=await fetch('/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-TSM':secret},body:JSON.stringify(data),signal:ctl.signal})
+    if(r.status===403)stalePage=true
+    obj=await r.json()
+  }catch{
+    const err=Error('Связь с панелью прервана. Сверьте журнал перед повторной отправкой.')
+    err.temporary=true;throw err
+  }finally{clearTimeout(timer)}
+  if(!r.ok){
+    const err=Error(obj.error||'Соединение устарело. Обновите страницу.')
+    err.rejected=!!obj.error&&!obj.error.includes('Нет подтверждения')
+    err.temporary=r.status>=500||r.status===403||!err.rejected
+    throw err
+  }
+  return obj
+}
+let monitoring=false,managedService=false,connectionHint='',stalePage=false
+function reflectConnection(){
+  const el=$('#status'),num=handles.filter(available).length
+  el.className='status'+(ready&&num&&!connectionHint?' online':'')
+  el.innerHTML='<span class="dot"></span>'+esc(connectionHint||(ready&&num?(managedService?'Автозапуск · ':'')+'Подключено '+num:ready?paused.length?'Пауза в Telegram':'Без входа в Telegram':local?'Связь не установлена':'Локальный режим'))
+}
+function connectionMessage(x){
+  managedService=!!x.managed
+  if(x.startup)return x.startup
+  const messages=Object.values(x.links||{})
+  if(messages.length)return messages[0]
+  if(x.paused?.length)return 'На паузе · '+x.paused.length
+  if(Object.values(x.interruptions||{}).some(ts=>Date.now()/1000-ts<35))return 'Восстановление фоновой задачи'
+  return ''
+}
+async function pingPanel(){
+  if(monitoring||document.hidden)return
+  monitoring=true
+  try{
+    const x=await request('accounts')
+    const changed=!ready||x.handles.join()!==handles.join()||x.paused.join()!==paused.join()||!!x.research!==hasResearch
+    connectionHint=connectionMessage(x)
+    if(changed&&!dlg.open&&!sending){
+      await sync()
+      if(!dlg.open&&!sending)render()
+    }else if(!changed){
+      handles=x.handles;paused=x.paused;ready=true
+    }
+  }catch(e){
+    if(stalePage){
+      const editing=dlg.open||sending||document.querySelector('input:focus,textarea:focus,select:focus')||
+        [...document.querySelectorAll('main textarea,main input[type="file"],main input[type="text"]')].some(el=>el.value)||
+        document.querySelector('main input[name="pick"]:checked')
+      if(!editing){location.reload();return}
+      connectionHint='Сеанс сменился. Сохраните ввод и обновите страницу.'
+    }else{
+      ready=false;connectionHint='Панель недоступна · повтор через 30 с'
+    }
+  }finally{monitoring=false;reflectConnection()}
+}
+
+let discoveryInfo=null
+function discoveryCard(){
+  if(managedService)return '<p>Поиск приглашений и реакции отключены. Проверка открытых публикаций доступна в разделе «Контакты».</p>'
+  if(!discoveryInfo)return ''
+  const {handle,status,feedError}=discoveryInfo
+  return `<section class="card space"><div class="h"><h2>Поиск приглашений</h2>${btn('refresh-jobs','Обновить')}</div>
+    <p class="desc">${handle?'@'+esc(handle)+' · ':''}${esc(status)}</p>
+    <p>Раз в пять минут проверяется одна открытая группа. Сердце получит только автор, который сам попросил лайк и дал ссылку на свою открытую историю. Результат появится в истории реакций.</p>
+    ${feedError?'<p class="note">Сайт недоступен. Используется сохранённый каталог.</p>':''}
+    ${handle?btn('discovery-stop','Остановить поиск приглашений'):choices()?btn('discovery-start','Включить поиск приглашений','primary'):''}</section>`
+}
+async function sync(){
+  if(!local)return
+  discoveryInfo=null
+  try{const x=await request('accounts');handles=x.handles;paused=x.paused;upgraded=x.version>=2;jobs=x.jobs||{};ready=true
+    hasResearch=!!x.research;connectionHint=connectionMessage(x)
+    if(page==='contacts'){
+      cycles=x.version>=3?await request('cycles'):null
+      await refreshResearch()
+    }
+    if(x.discovery&&page==='audience'){discoveryInfo=await request('sources');mergeCatalog(discoveryInfo.items)}
+  }
+  catch{handles=[];paused=[];ready=false;cycles=null;jobs={}}
+}
+function chart(p){
+  const {goal,base,start}=state.plan, w=600
+  const min=Math.min(0,...p.data.map(r=>r.total-base)),max=Math.max(goal,...p.data.map(r=>r.total-base))
+  const y=v=>153-(v-min)/(max-min)*129, x=n=>59+n*(w-72)/30
+  const points=[[0,0],...p.data.map(r=>[1+Math.round((Date.parse(r.date)-Date.parse(start))/86400000),r.total-base])]
+  const line=points.map(([d,v])=>x(d)+','+y(v)).join(' ')
+  return `<svg viewBox="0 0 608 190" role="img" aria-label="Пунктир показывает план прироста за 30 дней. Сплошная линия строится по журналу.">
+  <defs><linearGradient id="warm" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#ff8855" stop-opacity=".17"/><stop offset="1" stop-color="#ff8855" stop-opacity="0"/></linearGradient></defs>
+  ${[0,.25,.5,.75,1].map(t=>'<path stroke="#36373c" d="M59 '+y(goal*t)+'H587"/><text fill="#9ea2ac" font-size="13" text-anchor="end" x="48" y="'+(y(goal*t)+4)+'">'+fmt(Math.round(goal*t))+'</text>').join('')}
+  <path fill="url(#warm)" d="M59 ${y(0)} L587 ${y(goal)}V${y(0)} Z"/>
+  <path d="M59 ${y(0)} L587 ${y(goal)}" stroke="#ff8755" stroke-dasharray="6 5" stroke-width="2.6"/>
+  <circle cx="587" cy="${y(goal)}" r="5" fill="#ff8755"/>
+  ${[0,6,12,18,24,30].map(n=>'<text x="'+x(n)+'" y="181" text-anchor="'+(n===30?'end':'middle')+'" font-size="13" fill="#aaaeb8">'+dateLabel(dateOffset(start,Math.max(0,n-1)))+'</text>').join('')}
+  ${p.data.length?'<polyline points="'+line+'" stroke="#99dcc2" stroke-width="3" fill="none"/>'+points.map(([d,v])=>'<circle cx="'+x(d)+'" cy="'+y(v)+'" r="4" fill="#99dcc2"/>').join(''):''}</svg>`
+}
+function stat(label,value){return '<div><small>'+label+'</small><strong>'+value+'</strong></div>'}
+function funnel(p){
+  const {profile,channel,join,other,loss,reach}=state.plan
+  let n=p.required
+  const rows=[['eye','Уникальные авторы',100],['user','Визиты в профиль',profile],['tg','Переходы в канал',channel],['arrow','Новые подписки',join]]
+  return `<div class="h"><h2>Путь к цели</h2>${btn('plan','Изменить','link')}</div>
+  <div class="funnel">${rows.map(([i,title,rate],j)=>{
+    if(n!==null)n=n*rate/100
+    return '<div class="frow"><div class="mark">'+icon(i)+'</div><div>'+title+(j?' <small> · '+fmt(rate)+'%</small>':'')+'</div><div class="num">'+fmt(n===null?null:Math.round(n))+'</div></div>'
+  }).join('')}</div>
+  <div class="note bottom">${p.days===0?'Период завершён. Откройте журнал, чтобы сверить результат.':p.daily===null?'При нулевой конверсии цель через истории недостижима.':p.daily?'<strong>'+fmt(p.daily)+' новых авторов в день</strong> при конверсии '+fmt(p.rate*100)+'%. Это расчёт потребности, а не лимит Telegram.':'Запланированные источники уже покрывают цель.'}</div>
+  <small>На остаток периода учтены ${fmt(loss)} отписок и ${fmt(other)} подписок из других источников. Проценты пока гипотетические.</small>`
+}
+function milestones(p){
+  const {start,base,goal}=state.plan
+  return '<details class="rule"><summary>План по неделям</summary><div class="stack" style="margin-top:14px">'+[7,14,21,30].map(n=>{
+    const d=dateOffset(start,n-1),target=Math.ceil(goal*n/30),row=p.data.find(r=>r.date===d)
+    return '<div class="h"><span>'+dateLabel(d)+' · день '+n+'</span><span>+'+fmt(target)+' · всего '+fmt(base+target)+'</span><small>'+(row?'Отклонение '+signed(row.total-base-target):d<=day()?'Нет замера':'Впереди')+'</small></div>'
+  }).join('')+'</div></details>'
+}
+function summary(p){
+  return `<div class="h"><h2>Прирост за 30 дней</h2><span class="tag">${dateLabel(state.plan.start)} – ${dateLabel(dateOffset(p.stop,-1))}</span></div>
+  <div><div class="big">${signed(p.net)} <span>из +${fmt(state.plan.goal)}</span></div>
+  <div class="subline">${p.data.length?'Последний замер '+dateLabel(p.data.at(-1).date):'Замеров пока нет'} · <span style="color:#ffa075">Пунктир – план</span>${p.data.length?'<span class="green">Факт – зелёный</span>':''}</div></div>
+  <div class="chart">${chart(p)}</div><div class="stats">${stat('На старте',fmt(state.plan.base))+stat('Цель канала',fmt(p.end))+stat('Осталось дней',p.days)}</div>${milestones(p)}`
+}
+function scenario(p){
+  const {reach}=state.plan
+  return `<div class="h"><h2>Сценарий роста</h2>${btn('plan','Пересчитать','link')}</div>
+  <p class="desc">Если каждый день взаимодействовать с ${fmt(reach)} новыми авторами, за оставшийся период истории могут дать около <b>${fmt(p.estimated)} подписок</b>.</p>
+  <div class="bar" style="border-radius:8px;background:#36373d;height:8px;overflow:hidden"><i style="width:${Math.min(100,p.estimated/Math.max(1,p.remaining)*100)}%"></i></div>
+  <p>${p.gap?'Ещё <strong style="color:var(--orange)">'+fmt(p.gap)+'</strong> подписок нужно получить сверх этого плана.':'По расчёту дополнительных подписок не требуется.'}</p>
+  <div class="rule"><h3>Сколько нужно прямых переходов</h3>
+  <p class="desc">${!p.days?'Период завершён.':p.visits===null?'Задайте ненулевую конверсию в подписку.':fmt(p.visits)+' за период, около '+fmt(Math.ceil(p.visits/p.days))+' в день, если подпишутся '+fmt(state.plan.join)+'% посетителей. Расчёт выполнен до округления прогноза по историям.'}</p></div>
+  <details><summary>Как распределить переходы</summary>
+  <p>Пример распределения оставшихся переходов. Для каждого источника создайте отдельную ссылку в настройках канала и отмечайте результаты в журнале.</p>
+  ${p.visits&&p.days?[['Разборы с примерами во ВКонтакте и на других своих площадках',Math.round(p.visits*.5)],['Совместные эфиры и демонстрации',Math.round(p.visits*.3)],['Материалы сайта и «Спроси меня»',p.visits-Math.round(p.visits*.5)-Math.round(p.visits*.3)]].map(([n,v])=>'<p>'+n+' · <b>'+fmt(v)+'</b></p>').join(''):''}
+  <p>Это ориентиры. На 7-й день сравните прирост с планом и замените исходные проценты измеренными значениями.</p></details>
+  <small>Повторный просмотр одного автора не увеличивает охват. Прогноз не учитывает ограничения Telegram.</small>`
+}
+function avatar(p){
+  return p.photo&&p.photo.startsWith('data:image/jpeg;base64,')?'<img alt="" class="avatar" src="'+esc(p.photo)+'">':'<div class="avatar">'+esc((p.name||'Т')[0])+'</div>'
+}
+function person(p){
+  const h=p.handle,ok=available(h),idx=state.profiles.indexOf(p)
+  return `<div class="record"><div class="row">${avatar(p)}<div><h3>${esc(p.name)}</h3><small>@${esc(h)} · ${ok?'<span class="green">Подключён</span>':paused.includes(h)?'Приостановлен':'Черновик'}</small></div></div>
+  <div class="flex">${btn('edit-'+idx,'Открыть')}${ok?btn('apply-'+idx,'Применить','primary'):''}</div></div>`
+}
+function accounts(full=false){
+  const drafts=state.profiles, fresh=handles.filter(h=>!drafts.some(p=>p.handle===h))
+  return `<div class="h"><h2>Рабочие профили</h2><small>${handles.filter(available).length} подключено</small></div>
+  ${!drafts.length&&!fresh.length?'<div class="empty"><h3>Добавьте первый аккаунт</h3><p class="desc">Подготовьте имя, фото и описание канала. Черновики видны только в этом браузере.</p>'+btn('new','Добавить аккаунт','','user')+'</div>':''}
+  ${fresh.map(h=>'<div class="record"><div>@'+esc(h)+' · '+(available(h)?'Подключён':'Приостановлен')+'</div>'+btn('setup-'+h,'Оформить')+'</div>').join('')}
+  ${drafts.slice(0,full?undefined:3).map(person).join('')}
+  ${full?'':btn('profiles','Все аккаунты и подключение →','link')}`
+}
+function help(){
+  return `<h2>Вход в Telegram</h2>
+  <p class="desc">Добавление черновика не регистрирует новый номер. Подготовьте отдельный аккаунт в Telegram, задайте ему имя пользователя и оставьте без прав на канал.</p>
+  <div class="rule stack">
+  <p><b>1.</b> На Mac откройте <b>Start.command</b>, на Windows – <b>Start.cmd</b>. Для подключения выберите «да» в терминале.</p>
+  <p><b>2.</b> Введите данные приложения с <a target="_self" rel="noopener" href="https://my.telegram.org">my.telegram.org</a> и пройдите вход самостоятельно. Секреты вводятся только в локальном терминале. Не отправляйте их в чат.</p>
+  <p><b>3.</b> Выберите «да», чтобы подключить следующий аккаунт. Завершив вход, откройте нужный профиль, проверьте оформление и нажмите «Применить».</p>
+  </div>
+  <p class="note">${managedService?'Автозапуск включён. Сеанс хранится в связке ключей macOS. StopAuto.command выключает службу и удаляет сохранённый вход.':'Для выхода нажмите Enter в терминале. Входы хранятся в памяти только во время работы программы.'} Черновики при открытии файлом и через программу хранятся отдельно.</p>
+  <small>Обычная ссылка в описании ведёт в общий канал. Для карточки канала могут потребоваться права владельца, их не передаём.</small>`
+}
+const rxKey='tsmReactionsV2',bookKey='tsmAddressBookV1',audKey='tsmAudienceV1'
+const emotions=['❤️','👏','🔥','👍']
+const owners={anton:'Антон',valeria:'Валерия',business:'Предприниматели',expert:'Эксперты',specialist:'Специалисты',found:'Из поиска'}
+const restartTip='Для новых функций Telegram перезапустите Start.command и подключите рабочий аккаунт. Текущий сеанс продолжает работать.'
+function stored(k,initial){
+  try{return JSON.parse(localStorage.getItem(k))??initial}catch{return initial}
+}
+function persist(k,v){
+  try{localStorage.setItem(k,JSON.stringify(v))}catch{throw Error('Не удалось сохранить данные на этом устройстве. Проверьте свободное место.')}
+}
+let upgraded=false,jobs={},events=[],historyError='',owner='anton',sending=false
+let filters={from:'',to:'',handle:'',author:'',status:''},limit=50
+const statuses={sent:'Отправлено',manual:'Вручную',review:'Проверить',error:'Ошибка',unknown:'Не подтверждено'}
+function parseLinks(raw){
+  const list=[...new Set(raw.trim().toLowerCase().split(/[\s,;]+/))]
+  const items=list.map(url=>{
+    const m=/^https:\/\/t\.me\/([a-z][a-z0-9_]{3,30}[a-z0-9])\/s\/([1-9]\d{0,9})$/.exec(url)
+    if(!m||Number(m[2])>2147483647)throw Error('Нужны ссылки вида https://t.me/username/s/123')
+    return {url,author:m[1],story:+m[2]}
+  })
+  if(items.some(x=>x.author!==items[0].author))throw Error('В одной серии должны быть истории одного автора.')
+  return items
+}
+function msk(ts){return new Date(ts*1000).toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})}
+function clock(ts){return new Date(ts*1000).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'})}
+const storyUrl=r=>'https://t.me/'+r.author+'/s/'+r.story
+const href=(url,caption)=>'<a target="_self" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(caption)+' →</a>'
+const options=(items,selected)=>Object.entries(items).map(([v,l])=>'<option value="'+esc(v)+'" '+(selected===v?'selected':'')+'>'+esc(l)+'</option>').join('')
+const chips=selected=>options(Object.fromEntries(emotions.map(v=>[v,v])),selected)
+function records(){
+  const all=[...stored(rxKey,[]),...events].filter(r=>r&&Object.hasOwn(statuses,r.status)&&
+      /^[a-z0-9_]{5,32}$/.test(r.author)&&Number.isSafeInteger(r.story))
+  const done=new Set(all.filter(r=>['sent','manual'].includes(r.status)).map(storyUrl))
+  return all.filter(r=>r.status!=='review'||!done.has(storyUrl(r))).map(r=>({...r,date:r.date||msk(r.ts)}))
+    .sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0))
+}
+function upsert(r){
+  const all=stored(rxKey,[]).filter(x=>x.id!==r.id)
+  persist(rxKey,[r,...all])
+}
+async function loadEvents(){
+  if(!upgraded)return
+  try{events=(await request('history')).events;historyError=''}
+  catch{historyError='Не получилось обновить журнал программы. Показаны доступные записи.'}
+}
+function historyView(){
+  const all=records()
+  const by=k=>options({'':'Все',...Object.fromEntries([...new Set(all.map(r=>r[k]))].sort().map(v=>[v,'@'+v]))},filters[k])
+  const scope=all.filter(r=>(!filters.handle||filters.handle===r.handle)&&(!filters.author||filters.author===r.author))
+  const now=day(),count=n=>scope.filter(r=>['sent','manual'].includes(r.status)&&r.date>=dateOffset(now,1-n)&&r.date<=now).length
+  const rows=scope.filter(r=>(!filters.from||r.date>=filters.from)&&(!filters.to||r.date<=filters.to)&&(!filters.status||r.status===filters.status))
+  return `<section class="card space"><div class="h"><h2>Поставленные реакции</h2><small>По выбранным аккаунтам · время Москвы</small></div>
+  <div class="stats metrics">${stat('Сегодня',fmt(count(1)))}${stat('За 7 дней',fmt(count(7)))}${stat('За 30 дней',fmt(count(30)))}</div>
+  <small>Включены записи, внесённые вручную. Даты и статус фильтруют список ниже.</small></section>
+  <section class="card space"><div class="h"><h2>Все действия · ${fmt(rows.length)}</h2>${btn('reset-rx','Сбросить фильтры','link')}</div>
+  <div id="rxFilters" class="filters"><label>С даты<input name="from" type="date" value="${esc(filters.from)}"></label>
+  <label>По дату<input name="to" type="date" value="${esc(filters.to)}"></label>
+  <label>Отправитель<select name="handle">${by('handle')}</select></label>
+  <label>Получатель<select name="author">${by('author')}</select></label>
+  <label>Результат<select name="status">${options({'':'Все',...statuses},filters.status)}</select></label></div>
+  ${historyError?'<p class="note">'+esc(historyError)+'</p>':''}
+  ${rows.length?`<div class="ledger"><div class="entry labels"><span>Дата и время</span><span>Отправитель</span><span>Получатель и история</span><span>Реакция</span><span>Результат</span></div>
+  ${rows.slice(0,limit).map(r=>`<div class="entry"><div>${esc(r.date.split('-').reverse().join('.'))}<small>${r.ts?clock(r.ts):'Время неизвестно'}</small></div>
+  <div>@${esc(r.handle)}<small>${r.origin==='invite'?'По просьбе автора':r.origin==='schedule'?'По расписанию':r.status==='manual'?'Внесено вручную':'Из панели'}</small></div>
+  <div>${href(storyUrl(r),'@'+r.author+' · №'+r.story)}</div><span class="symbol">${esc(r.emoji||'—')}</span>
+  <div class="${r.status==='sent'?'green':r.status==='manual'?'muted':'error'}">${statuses[r.status]}${r.detail?'<small>'+esc(r.detail)+'</small>':''}</div></div>`).join('')}</div>`:
+  '<p class="desc">'+(filters.from&&filters.to&&filters.from>filters.to?'Проверьте порядок дат.':all.length?'Нет совпадений. Сбросьте фильтры.':'После первой реакции здесь появятся отправитель, автор и ссылка на историю.')+'</p>'}
+  ${rows.length>limit?btn('more-rx','Показать ещё'):''}
+  <small>Ссылки сохраняются после истечения историй. Сами фото и видео не копируются. ${upgraded?'Автоматические записи сохраняются на компьютере.':'В этом сеансе записи сохраняются в браузере.'} Ручные записи хранятся в этом браузере.</small></section>`
+}
+function addPast(){
+  modal('Записать прошлую реакцию',`<p class="desc">Только запись в журнале. Telegram не получит новую реакцию.</p>
+  <label>Отправитель<input required name="handle" value="${esc(handles[0]||'')}"></label>
+  <label>Ссылка на историю<input required name="url" type="url"></label>
+  <fieldset><label>Дата<input required type="date" name="date" max="${day()}" value="${day()}"></label>
+  <label>Реакция<select name="emoji">${chips('❤️')}</select></label></fieldset>`,'Добавить запись',d=>{
+    const handle=normalize(d.handle),[r]=parseLinks(d.url)
+    if(records().some(x=>x.handle===handle&&x.author===r.author&&x.story===r.story&&['manual','sent'].includes(x.status)))throw Error('Уже есть в журнале.')
+    upsert({...r,handle,id:'prior-'+handle+'-'+r.url,date:d.date,emoji:d.emoji,status:'manual'})
+    dlg.close();filters={};render();notify('Запись добавлена. Реакция не отправлялась.')
+  })
+}
+function story(){
+  return `<div class="grid equal"><section class="card"><h2>Истории одного автора</h2>
+  <form id="review" class="stack">
+  <label>Отправитель<select required name="handle">${choices()||'<option value="">Нет подключённых аккаунтов</option>'}</select></label>
+  <label>Ссылки на просмотренные истории<textarea required rows="4" name="url" placeholder="https://t.me/username/s/123&#10;https://t.me/username/s/124"></textarea></label>
+  <label>Реакция<select name="emoji">${chips('❤️')}</select></label>
+  ${upgraded?'<label class="check"><input type="checkbox" name="series">Найти остальные активные истории этого автора по первой ссылке</label>':''}
+  <button class="primary" ${choices()?'':'disabled'}>Проверить в Telegram</button>
+  </form>${choices()?'':btn('profiles','Как подключить аккаунт →','link')}</section>
+  <section class="card"><h2>Как работает серия</h2><p>Вставьте по одной ссылке на строку. На каждую отмеченную историю уйдёт одна реакция. Перед отправкой можно изменить эмодзи или снять отметку.</p>
+  <p class="desc">Повторы пропускаются. Если Telegram ограничит аккаунт или соединение прервётся, серия остановится.</p>
+  ${local&&!upgraded?'<p class="note">'+restartTip+' Список ссылок уже работает.</p>':''}
+  ${btn('reactions','Открыть историю реакций →','link')}</section></div>`
+}
+async function review(e){
+  e.preventDefault()
+  const f=e.target,data=Object.fromEntries(new FormData(f)),b=f.querySelector('button')
+  b.disabled=true
+  try{
+    const links=parseLinks(data.url),{handle}=data
+    let list=links.map(x=>({...x,checked:true})),peer,skipped=0
+    if(data.series){
+      const res=await request('series',{handle,url:links[0].url})
+      peer=res.peer
+      const author=links[0].author
+      list=res.stories.map(s=>({author,story:s.id,url:storyUrl({author,story:s.id}),
+        checked:s.read||links.some(x=>x.story===s.id),suggested:s.emoji}))
+    }
+    const seen=new Set(records().filter(x=>['manual','sent','unknown'].includes(x.status)).map(storyUrl))
+    skipped=list.filter(x=>seen.has(x.url)).length
+    list=list.filter(x=>!seen.has(x.url))
+    if(!list.length)throw Error('Нет доступных историй без реакции. Проверьте журнал.')
+    if(!data.series){
+      for(const row of list){
+        try{
+          const check=await request('review',{handle,url:row.url,emoji:data.emoji,peer})
+          peer=check.peer||peer
+          row.ticket=check.ticket
+        }catch(ex){
+          if(!/уже обработана|закрыта, истекла/.test(ex.message))throw ex
+          row.skip=true;skipped++
+        }
+      }
+      list=list.filter(x=>!x.skip)
+    }
+    if(!list.length)throw Error('Все указанные истории уже обработаны или недоступны.')
+    if(!f.isConnected)return
+    modal('Реакции для @'+list[0].author,`<p>Отправитель <strong>@${esc(handle)}</strong> · доступно ${list.length} · пропущено ${skipped}</p>
+    ${list.map((r,i)=>`<div class="record"><label class="check"><input type="checkbox" name="pick${i}" ${r.checked?'checked':''}>${href(r.url,'История №'+r.story)}</label>
+    <select aria-label="Реакция на историю ${r.story}" style="width:85px" name="icon${i}">${chips(data.emoji)}</select></div>`).join('')}
+    <label class="check"><input type="checkbox" required>Я просмотрел выбранные истории. Автор ожидает реакции.</label>
+    <p id="progress" role="status" class="desc">Снимите отметки с непросмотренных историй. У каждой своя реакция.</p>`,
+    'Отправить на выбранные',async(d,form)=>{
+      const selected=list.flatMap((r,i)=>d['pick'+i]?[{...r,emoji:d['icon'+i]}]:[])
+      if(!selected.length)throw Error('Отметьте хотя бы одну историю.')
+      if(sending)return
+      sending=true
+      let sent=0,stopped=''
+      try{
+        for(const row of selected){
+          if(!dlg.open||!form.isConnected){stopped='Остановлено';break}
+          $('#progress').textContent='Отправляю '+(sent+1)+' из '+selected.length
+          const payload={handle,emoji:row.emoji,url:row.url,peer}
+          let ticket=row.emoji===data.emoji&&row.ticket
+          if(!ticket)ticket=(await request('review',payload)).ticket
+          if(!dlg.open||!form.isConnected){stopped='Остановлено';break}
+          const entry={id:'rx-'+Date.now()+'-'+row.story,ts:Math.floor(Date.now()/1000),author:row.author,story:row.story,handle,emoji:row.emoji,status:'unknown'}
+          if(!upgraded)upsert(entry)
+          try{
+            const res=await request('react',{...payload,ticket})
+            if(!res.sent)throw Error('Нет подтверждения от Telegram.')
+            sent++
+            if(!upgraded)upsert({...entry,status:'sent'})
+          }catch(ex){
+            if(!upgraded&&ex.rejected)upsert({...entry,status:'error',detail:ex.message})
+            throw ex
+          }
+        }
+      }catch(ex){stopped=ex.message}
+      finally{sending=false}
+      if(form.isConnected)dlg.close()
+      await sync();await loadEvents()
+      page='reactions';filters={};render()
+      notify('Принято Telegram '+sent+' из '+selected.length+'. '+stopped)
+    })
+  }catch(ex){notify(ex.message)}
+  finally{b.disabled=false}
+}
+const topics=['предприниматели','малый бизнес','онлайн-школы','продюсеры','маркетинг','психологи','рилс']
+const directory=[
+{
+"name": "biznesmosc",
+"title": "Предприниматели Москва · чат №1",
+"query": "предприниматели, нетворкинг, малый бизнес",
+"kind": "group"
+},
+{
+"name": "bizness_moskva",
+"title": "Бизнес чат Москва",
+"query": "предприниматели, партнёрства, малый бизнес",
+"kind": "group"
+},
+{
+"name": "bs_business",
+"title": "Т-Бизнес секреты",
+"query": "предприниматели, малый бизнес",
+"kind": "channel"
+},
+{
+"name": "t_business_start",
+"title": "Бизнес-секреты для начинающих",
+"query": "малый бизнес, предприниматели",
+"kind": "channel"
+},
+{
+"name": "getcourse_official",
+"title": "GetCourse",
+"query": "онлайн-школы, эксперты, продюсеры",
+"kind": "channel"
+},
+{
+"name": "tinder_tm",
+"title": "Продюсер и эксперт",
+"query": "онлайн-школы, продюсеры, эксперты",
+"kind": "channel"
+},
+{
+"name": "kuratortut1",
+"title": "Кураторы для онлайн-проектов",
+"query": "онлайн-школы, кураторы",
+"kind": "channel"
+},
+{
+"name": "smmplanner",
+"title": "SMMplanner",
+"query": "маркетинг, соцсети, контент",
+"kind": "channel"
+},
+{
+"name": "maed_head_of_content",
+"title": "Контент-маркетолог",
+"query": "маркетинг, контент",
+"kind": "channel"
+},
+{
+"name": "psy_marketolog",
+"title": "Продвижение психологов",
+"query": "психологи, маркетинг, эксперты",
+"kind": "channel"
+},
+{
+"name": "psiholog_v_resurse",
+"title": "Психолог в ресурсе",
+"query": "психологи, частная практика",
+"kind": "channel"
+},
+{
+"name": "tt_pashavideo",
+"title": "Съёмка и продвижение Reels",
+"query": "рилс, блогеры, съёмка",
+"kind": "channel"
+},
+{
+"name": "editors_video",
+"title": "Заказы на монтаж видео",
+"query": "рилс, блогеры, монтаж",
+"kind": "channel"
+},
+{
+"name": "moibiz",
+"title": "Мой бизнес",
+"kind": "channel",
+"query": "малый бизнес, предприниматели"
+},
+{
+"name": "vmeste_mbm",
+"title": "Малый бизнес Москвы",
+"kind": "channel",
+"query": "малый бизнес, предприниматели"
+},
+{
+"name": "sostav",
+"title": "Sostav",
+"kind": "channel",
+"query": "маркетинг, реклама"
+},
+{
+"name": "dnative",
+"title": "DNative",
+"kind": "channel",
+"query": "маркетинг, соцсети"
+},
+{
+"name": "masha_tg_ads",
+"title": "Маша и Russian Ads",
+"kind": "channel",
+"query": "маркетинг, реклама"
+},
+{
+"name": "smmrus",
+"title": "Русский маркетинг",
+"kind": "channel",
+"query": "маркетинг"
+},
+{
+"name": "camilla_business",
+"title": "Бизнес и маркетинг",
+"kind": "channel",
+"query": "маркетинг, предприниматели"
+},
+{
+"name": "corpmspof",
+"title": "Корпорация МСП",
+"kind": "channel",
+"query": "малый бизнес, предприниматели"
+},
+{
+"name": "aaaa_business",
+"title": "Немалый бизнес",
+"kind": "channel",
+"query": "малый бизнес, предприниматели"
+},
+{
+"name": "getkot",
+"title": "Технический продюсер онлайн-школ",
+"kind": "channel",
+"query": "продюсеры, онлайн-школы"
+},
+{
+"name": "get_community",
+"title": "GETC канал",
+"kind": "channel",
+"query": "онлайн-школы, продюсеры"
+},
+{
+"name": "smmlancer",
+"title": "SMMLANCER",
+"kind": "channel",
+"query": "маркетинг, соцсети"
+},
+{
+"name": "kristinazhukovapsy",
+"title": "Психолог для психолога",
+"kind": "channel",
+"query": "психологи, эксперты"
+},
+{
+"name": "reklama_psihologov",
+"title": "Клиенты для психологов",
+"kind": "channel",
+"query": "психологи, маркетинг"
+},
+{
+"name": "praktikapsychologa",
+"title": "Практика психолога",
+"kind": "channel",
+"query": "психологи, частная практика"
+},
+{
+"name": "krayushkee_pro_shorts",
+"title": "Продвижение YouTube Shorts",
+"kind": "channel",
+"query": "рилс, короткие видео"
+},
+{
+"name": "youtube_marina",
+"title": "Кабинет маркетолога",
+"kind": "channel",
+"query": "маркетинг, видео"
+},
+{
+"name": "redsmm",
+"title": "Дмитрий Кудряшов",
+"kind": "channel",
+"query": "маркетинг, рилс"
+},
+{
+"name": "olesyarozhkova",
+"title": "YouTube и соцсети",
+"kind": "channel",
+"query": "рилс, блогеры"
+},
+{
+"name": "salon_fm",
+"title": "Маркетинг салона красоты",
+"kind": "channel",
+"query": "бьюти, маркетинг"
+},
+{
+"name": "beauty_boss_club",
+"title": "Чат владельцев салонов и студий красоты",
+"kind": "group",
+"query": "бьюти, предприниматели"
+},
+{
+"name": "anna_borisovabeauty",
+"title": "Азбука бьюти-бизнеса",
+"kind": "channel",
+"query": "бьюти, малый бизнес"
+},
+{
+"name": "smm_v_nedvigimosti",
+"title": "Соцсети для риелторов",
+"kind": "channel",
+"query": "недвижимость, маркетинг"
+},
+{
+"name": "avito_re_pro",
+"title": "Авито Недвижимость для агентов",
+"kind": "channel",
+"query": "недвижимость, предприниматели"
+},
+{
+"name": "shishkova_agency",
+"title": "Маркетинг для недвижимости",
+"kind": "channel",
+"query": "недвижимость, маркетинг"
+},
+{
+"name": "clinicpromo",
+"title": "Клинический маркетинг",
+"kind": "channel",
+"query": "клиники, маркетинг"
+},
+{
+"name": "dental_biz",
+"title": "1С Dental Бизнес",
+"kind": "channel",
+"query": "клиники, малый бизнес"
+},
+{
+"name": "ader_code",
+"title": "Scrubs",
+"kind": "channel",
+"query": "клиники, маркетинг"
+},
+{
+"name": "fitness_biz",
+"title": "Фитнес.Бизнес",
+"kind": "channel",
+"query": "фитнес, предприниматели"
+},
+{
+"name": "marketing_fit",
+"title": "Маркетинг для фитнеса",
+"kind": "channel",
+"query": "фитнес, маркетинг"
+}
+]
+function mergeCatalog(rows){
+  const old=new Map(directory.map(i=>[i.name,i]))
+  if(!Array.isArray(rows))return
+  for(const item of rows){
+    if(!item||typeof item.name!=='string'||!/^[a-z][a-z0-9_]{3,30}[a-z0-9]$/.test(item.name)||!['group','channel'].includes(item.kind)
+      ||typeof item.title!=='string'||typeof item.query!=='string')continue
+    old.set(item.name,{name:item.name,title:item.title.slice(0,140),kind:item.kind,query:item.query.slice(0,240)})
+  }
+  directory.splice(0,directory.length,...old.values())
+}
+const audience=()=>stored(audKey,{queries:topics,items:[],stars:[],when:0,auto:false})
+let searching=false,searchInfo='',audType='all'
+function rankSources(cfg){
+  const map=new Map()
+  for(const item of [...directory,...cfg.items]){
+    if(!/^[a-z0-9_]{5,32}$/.test(item.name)||item.name===channel)continue
+    const old=map.get(item.name)
+    const query=[...new Set([...(old?.query||'').split(', '),item.query].filter(Boolean))].join(', ')
+    map.set(item.name,{...item,query})
+  }
+  return [...map.values()].map(item=>{
+    const ref=(item.title+' '+item.name+' '+item.query).toLowerCase()
+    const matches=cfg.queries.filter(q=>ref.includes(q.toLowerCase()))
+    return {...item,matches,star:cfg.stars.includes(item.name)}
+  }).filter(i=>audType==='stars'?i.star:i.matches.length&&(audType==='all'||i.kind===audType))
+  .sort((a,b)=>Number(b.star)-Number(a.star)||b.matches.length-a.matches.length||Number(!!b.live)-Number(!!a.live)||(b.size||0)-(a.size||0))
+}
+function audienceView(){
+  const cfg=audience(),items=rankSources(cfg)
+  return `<section class="card space"><div class="h"><h2>Где искать клиентов</h2><span class="tag">Без покупки рекламы · 0 ₽</span></div>
+  <form class="stack" id="findTopics"><label>Темы через запятую · до 10 запросов<textarea required rows="2" name="queries">${esc(cfg.queries.join(', '))}</textarea></label>
+  <div class="flex"><button type="submit" class="primary" ${searching?'disabled':''}>${searching?'Ищу…':upgraded&&choices()?'Найти в Telegram':'Найти в каталоге'}</button>
+  ${btn('defaults','Наши темы')}${upgraded&&choices()?'<select aria-label="Поисковый аккаунт" name="handle" style="max-width:230px;margin:0">'+choices()+'</select>':''}</div>
+  ${upgraded&&choices()?'<label class="check"><input type="checkbox" name="auto" '+(cfg.auto?'checked':'')+'>Повторять поиск раз в сутки, пока панель открыта. Настройка сохраняется при поиске.</label>':''}</form>
+  <p class="desc" role="status" id="searchInfo">${esc(searchInfo||(cfg.when?'Последний поиск в Telegram · '+msk(cfg.when)+' '+clock(cfg.when):'Подбор по ключевым словам. Чем больше совпадений, тем выше площадка.'))}</p>
+  ${!upgraded||!choices()?'<p class="note">В каталоге доступно '+directory.length+' площадок. '+(local&&!upgraded?restartTip:'Для поиска в Telegram подключите аккаунт.')+'</p>':''}</section>
+  <section class="card space"><div class="h"><h2>Площадки · ${items.length}</h2><select aria-label="Тип площадки" id="kind" style="max-width:210px">${options({all:'Все совпадения',channel:'Каналы',group:'Группы',stars:'Избранное · '+cfg.stars.length},audType)}</select></div>
+  <small>Показаны открытые сообщества, где может быть ваша аудитория. Проверьте свежие публикации и правила перед участием. Численность сообщества не равна охвату.</small>
+  ${items.map(i=>`<div class="record"><div><h3>${href('https://t.me/'+i.name,i.title)}</h3>
+  <small>@${esc(i.name)} · ${i.kind==='group'?'Группа':'Канал'}${i.size?' · '+fmt(i.size)+' участников':''} · ${i.live?'Поиск Telegram':'Каталог'}</small>
+  <p class="desc">${esc(i.matches.join(' · ')||i.query)}</p></div>${btn('fav-'+i.name,i.star?'★ Сохранено':'☆ Сохранить',i.star?'link':'')}</div>`).join('')||'<p class="desc">Совпадений пока нет. Измените запросы или фильтр.</p>'}
+  </section>`
+}
+async function findAudience(cfg){
+  if(searching||!cfg.queries.length)return
+  searching=true
+  cfg.when=0
+  persist(audKey,cfg)
+  if(page==='audience')render()
+  try{
+    if(!upgraded||!available(cfg.handle)){searchInfo='Результаты из сохранённых данных и местного каталога.';return}
+    const fresh=[]
+    for(const query of cfg.queries){
+      searchInfo='Ищу в Telegram · '+query
+      if($('#searchInfo'))$('#searchInfo').textContent=searchInfo
+      const response=await request('search',{handle:cfg.handle,query})
+      for(const row of response.items)fresh.push({...row,live:true,query})
+    }
+    const current=audience()
+    cfg.stars=current.stars
+    const all=new Map(current.items.map(i=>[i.name,i]))
+    for(const i of fresh){
+      const terms=new Set([...(all.get(i.name)?.query||'').split(', '),i.query].filter(Boolean))
+      all.set(i.name,{...i,query:[...terms].join(', ')})
+    }
+    cfg.items=[...all.values()]
+    cfg.when=Math.floor(Date.now()/1000)
+    persist(audKey,cfg)
+    searchInfo='Поиск Telegram · '+new Set(fresh.map(i=>i.name)).size+' площадок · '+clock(cfg.when)+' мск. Каталог дополняет результаты.'
+  }catch(ex){
+    searchInfo='Поиск остановлен. '+ex.message
+    persist(audKey,{...audience(),auto:false});await sync()
+  }finally{searching=false;if(page==='audience')render()}
+}
+function bindAudience(){
+  $('#kind').onchange=e=>{audType=e.target.value;render()}
+  $('#findTopics').onsubmit=e=>{
+    e.preventDefault()
+    const d=Object.fromEntries(new FormData(e.target))
+    const queries=[...new Set(d.queries.toLowerCase().split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean))]
+    if(!queries.length||queries.length>10||queries.some(q=>q.length<3||q.length>60))return notify('Укажите от 1 до 10 тем по 3–60 символов.')
+    audType='all'
+    findAudience({...audience(),queries,auto:!!d.auto,handle:d.handle}).catch(ex=>notify(ex.message))
+  }
+}
+function parseBook(text){
+  const names=new Set(),numbers=new Set()
+  let bad=0
+  function add(raw){
+    const value=String(raw||'').trim().toLowerCase().replace(/^https?:\/\/t\.me\//,'@').replace(/\/$/,'')
+    if(!value)return
+    if(/^(?:@)?[a-z][a-z0-9_]{3,30}[a-z0-9]$/.test(value)&&value.replace(/^@/,'')!==channel)
+      names.add(value.replace(/^@/,''))
+    else if(/^[+0-9() .-]+$/.test(value)&&/^\d{7,15}$/.test(value.replace(/\D/g,'')))numbers.add(value.replace(/\D/g,''))
+    else bad++
+  }
+  if(/^[\[{]/.test(text.trim())){
+    let j
+    try{j=JSON.parse(text)}catch{throw Error('Проверьте формат JSON.')}
+    const rows=j?.contacts?.list??j?.contacts??j?.list??j
+    if(!Array.isArray(rows))throw Error('В файле нет списка контактов Telegram.')
+    for(const row of rows){
+      const value=typeof row==='string'?row:row?.username||row?.phone_number||row?.phone
+      if(value)add(value);else bad++
+    }
+  }else{
+    for(const row of text.split(/[\r\n]+/)){
+      if(!row.trim())continue
+      const fields=row.split(/[;,\t]/).map(s=>s.trim().replace(/^"|"$/g,''))
+      const explicit=fields.filter(s=>/^(@|https?:\/\/t\.me\/)/i.test(s))
+      const phones=fields.filter(s=>/^\+?[\d (.)-]{7,}$/.test(s))
+      if(explicit.length)explicit.forEach(add)
+      else if(phones.length)phones.forEach(add)
+      else if(fields.length===1&&fields[0].toLowerCase()!=='username')add(fields[0])
+      else bad++
+    }
+  }
+  return {names:[...names],numbers:[...numbers],bad}
+}
+const books=()=>stored(bookKey,{anton:[],valeria:[]})
+let bookStatus='',draftSender='',cycles=null
+const roles={business:true,expert:true,specialist:true}
+const namesFor=k=>[...new Set([...(k==='found'?cycles?.found||[]:books()[k]||[]),...(jobs[k]?.selected||[])])].filter(n=>/^[a-z][a-z0-9_]{3,30}[a-z0-9]$/.test(n))
+const visitInfo=n=>cycles?.progress?.[n]||{}
+function contactCard(n,locked,active){
+  const info=visitInfo(n),done=info.visits>=6,running=active.has(n)
+  const when=info.due>Date.now()/1000?msk(info.due)+' · '+clock(info.due)+' мск':'в очереди'
+  const note=done?'Цикл завершён':running?(info.waiting?'Ждём новую историю · проверка ':'Следующая проверка · ')+when:info.visits?'На паузе':'Не запущен'
+  return `<div class="record"><label class="check"><input type="checkbox" name="pick" value="${esc(n)}" ${locked||done||running?'disabled':''} ${running?'checked':''}>@${esc(n)}</label>
+  ${href('https://t.me/'+n,'Открыть чат')}
+  <div style="width:100%"><strong>Визиты · ${info.visits||0} из 6</strong> · Реакции · ${info.sent||0}
+    <div style="display:flex;gap:4px;margin:9px 0">${Array.from({length:6},(_,i)=>'<span style="height:5px;border-radius:4px;flex:1;background:'+(i<(info.visits||0)?'#56dba2':'#4a4b52')+'"></span>').join('')}</div>
+    <small>${note}</small>${info.last?'<small>Последний · '+msk(info.last)+' · '+clock(info.last)+' мск</small>':''}</div>
+  ${running?btn('halt-'+n,'Остановить для @'+n,'link'):owner==='found'?'':btn('drop-'+n,'Убрать из списка','link')}</div>`
+}
+let personResults=[],personNotice=''
+function peopleSearch(){
+  if(!cycles||!choices())return ''
+  return `<form class="stack" id="people"><label>Найти профиль в Telegram<input name="term" placeholder="Например, эксперт по продажам" minlength="3" maxlength="60" required></label>
+    <button>Найти людей</button></form>
+    <small>Проверяйте профиль перед добавлением. Совпадение имени с запросом не подтверждает профессию. «Открыть чат» ничего не отправляет.</small>
+    <div role="status" id="peopleStatus">${esc(personNotice)}</div>
+    ${personResults.map(r=>`<div class="record"><div>${href('https://t.me/'+r.name,r.title)}<small>@${esc(r.name)}</small></div>
+    ${namesFor(owner).includes(r.name)?'<small>В списке</small>':btn('include-'+r.name,'Добавить')}</div>`).join('')}`
+}
+async function searchPeople(e){
+  e.preventDefault()
+  const form=e.target,person=owner,handle=$('#sender').value
+  const term=form.elements.term.value.trim(),button=form.querySelector('button')
+  button.disabled=true
+  $('#peopleStatus').textContent='Ищу профили…'
+  try{
+    const response=await request('people',{query:term,handle})
+    if(!form.isConnected||owner!==person)return
+    personResults=response.items
+    personNotice='По запросу «'+term+'» найдено профилей · '+personResults.length
+    render()
+  }catch(ex){if(form.isConnected)$('#peopleStatus').textContent=ex.message}
+  finally{button.disabled=false}
+}
+const prospectsKey='tsmProfessionalSearch1'
+const prospectTopics=[
+  ['business',['предприниматель','основатель','владелец бизнеса','совладелец','основатель компании','предпринимательница']],
+  ['expert',['эксперт','бизнес-тренер','консультант','наставник','методолог','продюсер']],
+  ['specialist',['маркетолог','риелтор','дизайнер','психолог','юрист','фотограф','стилист','тренер','риэлтор']]
+]
+function prospects(){
+  return stored(prospectsKey,{on:false,turn:0,at:0,rows:[],status:'Поиск ещё не запускался'})
+}
+function nameHint(row,term,handle){
+  if(!row||!/^([a-z][a-z0-9_]{3,30}[a-z0-9])$/.test(row.name)||row.name.endsWith('bot')||row.name===handle||row.name===channel||typeof row.title!=='string')return false
+  const name=row.title.normalize('NFKC').toLowerCase().replace(/ё/g,'е').replace(/[^а-яa-z0-9]+/g,' ').trim()
+  if(/(?:^| )(?:бот|bot|казино|вакансии|каталог|чат|новости|ставки|крипта|розыгрыш|магазин|агентство|канал|продам|трейдинг|ищу|нужен|требуется)(?: |$)/.test(name))return false
+  return (' '+name+' ').includes(' '+term.replace('-',' ')+' ')
+}
+const authorsKey='tsmChannelAuthors1'
+const authorCategories={'Предприниматели':'business','Эксперты':'expert','Специалисты':'specialist'}
+function addChannelAuthors(raw){
+  const cfg=prospects(),saved=stored(authorsKey,[])
+  const known=new Set([...saved.map(r=>r.name),...Object.values(books()).flat(),...(cfg.dismissed||[])])
+  const parsed=[]
+  for(const line of raw.split(/\r?\n/).filter(s=>s.trim())){
+    const columns=line.split('|').map(s=>s.trim())
+    const [category,title,personal,source,term]=columns
+    if(columns.length!==5||!Object.hasOwn(authorCategories,category)||!title||title.length>100||!term||term.length>140||
+      ![personal,source].every(v=>/^@[a-z][a-z0-9_]{3,30}[a-z0-9]$/i.test(v)))throw Error('Проверьте пять полей в строке и оба @имени.')
+    const name=personal.slice(1).toLowerCase(),origin=source.slice(1).toLowerCase()
+    if(known.has(name)||handles.includes(name)||name===channel||name===origin||name.endsWith('bot'))continue
+    parsed.push({name,origin,term,title,group:authorCategories[category],first:timeNow()});known.add(name)
+  }
+  persist(authorsKey,[...parsed,...saved])
+  return parsed.length
+}
+function importAuthors(){
+  modal('Авторы открытых каналов',`<label>Проверенные авторы, по одному на строку<textarea name="authors" required rows="7" placeholder="Эксперты | Имя | @профиль | @канал | Специализация"></textarea></label>
+    <p>Категории · Предприниматели, Эксперты, Специалисты. Добавляйте только профили, которые автор сам указал для деловой связи. Подборка хранится в этом браузере, отдельно от расписания реакций.</p>`,'Сохранить авторов',async data=>{
+      const added=addChannelAuthors(data.authors)
+      dlg.close();updateProspectPanel();notify('Добавлено авторов · '+added)
+    })
+}
+const marketKey='tsmOpenEvidence1'
+const marketTopics=[
+  ['Бизнес и команды',['бизнес клуб','нетворкинг','франчайзинг','открытие бизнеса','владельцы бизнеса','производители','женский бизнес','предприниматели регионов','маркетплейсы','бизнес сообщество']],
+  ['Обучение и услуги',['онлайн школы','авторские курсы','бизнес наставничество','обучение мастеров','дизайн интерьера','риелторы','салоны красоты','фитнес студия','студия керамики','юридические услуги','курсы фотографии','ресторанный бизнес']],
+  ['Запросы на контент',['монтаж видео','ищу монтажера','рилсмейкер','контент мейкер','продюсирование','ведение соцсетей','вакансии smm','видеомаркетинг','продвижение бизнеса','съёмка reels','контент для бизнеса','видео для экспертов']]
+]
+const publicKinds=['Автор','Тема','Чат','Канал','Запрос','Профиль','Кейс','Выступление','Сайт','Портфолио','Вакансия']
+const marketLabels={need:'Запрос на контент',pain:'Сложности с контентом',business:'Свой бизнес',expert:'Обучение и консультации',marketing:'Маркетинг и партнёрство',specialist:'Услуги и практика'}
+const market=()=>stored(marketKey,{records:[],venues:[],dismissed:[]})
+function analysePublic(text){
+  const t=text.normalize('NFKC').toLowerCase().replace(/ё/g,'е').replace(/[^а-яa-z0-9]+/g,' ').trim()
+  const signals=[]
+  const membership=/(?:состоит|состою|подписан|участни[кц]|член клуба|из группы|из чата|в группе|в чате)/.test(t)
+  const action=/ищем|ищу |ищет |нужен |нужна |закажу|провожу|открыва|веду |открыл|предлагаю|запис|запуск|руковожу|владею|набираю|мой бизнес|моя студия|в моей студии|запустил|привожу|монтирую|основал|создал|не успеваю|нет времени|набор на|принимаю клиент/.test(t)
+  const closed=/поиск (?:уже )?(?:закрыт|остановлен|завершен)|не актуальн|неактуальн|вакансия закрыта|исполнитель найден|уже нашли|больше не (?:ищ|нуж)|не ищем|не ищу|не нужен|не требуется|отклики закрыты|набор закрыт/.test(t)
+  if(membership&&!action||/казино|схемы заработка|зарабатывай от|гарантированный доход|ставки на спорт|пирамида дохода/.test(t))return {signals,closed}
+  const offer=/ищу (?:работ|заказ|клиент|проект)|предлагаю (?:свои )?услуги|беру заказы|ищем клиент|монтирую|услуги (?:монтажа|видеомонтажа)|ищу кому|ищу того кому|сделаю (?:монтаж|рилс)/.test(t)
+  const media='(?:монтаж|видеомонтаж|рилс|reels|shorts|видеоредак|контент|соцсет|социальн[^ ]* сет|smm|смм |нарезк|видеограф|видеоролик|публикаци|видеопродакш|шортс|рильс|рилз|видеомейкер|видеоредактор|коротк[^ ]* видео)'
+  const asks='(?:ищем|ищу|нанимаем|требуется|требуются|нужен|нужна|нужны|ищет|подскажите|порекомендуйте|посоветуйте|закажу|ищут|в поиске)'
+  const demand=!offer&&!/(?:ищу|ищем) (?:ваканс|подработ|ученик|заказчик|стажиров|клиент)|поиск работы/.test(t)&&new RegExp('(?:^| )'+asks+' .{0,55}'+media+'|'+media+'.{0,25} (?:нужен|нужна|требуется|в команду)(?: |$)').test(t)
+  if(demand)signals.push(['need','Есть запрос на производство или продвижение контента'])
+  if(!offer&&/(?:не успеваю|не хватает времени|сложно|нет времени|не справляюсь|хочу автоматизировать).{0,55}(?:монтаж|монтир|контент|посты|ролик|видео|соцсети|публикаци|рилс|reels|блог)/.test(t))signals.push(['pain','Автор описывает трудности с выпуском контента'])
+  if(/моя студия|моей студии|своей студии|нашей студии|своя студия|свою студию|мой бизнес|свой бизнес|собственник|соосновател|основател|основал|открываю вторую|владею|совладел|владелец|владелица|наш[аи] (?:сеть|команда|компания|школа)|откры[лт].{0,18}(?:филиал|салон|студию|клинику|магазин)|руковожу|набираю команду|открыл бизнес|сеть студий|мой салон|в моем салоне|франчайзи|у меня свой магазин|ищу сотрудников|моя команда|наш филиал/.test(t))
+    signals.push(['business','Управление проектом, командой или точкой продаж'])
+  if(/набор на|набираю (?:группу|поток)|обучаю|обучение|веду (?:курс|практикум|вебинар)|авторск.{0,8}курс|мастер класс|продаю курс|наставнич|консультаци|лектор|выступаю|спикер|провожу разбор|вебинар/.test(t))
+    signals.push(['expert','Обучение, выступление или консультации'])
+  if(/привожу клиент|таргетолог|рекламн.{0,8}агентств|маркетолог|маркетинг|веду соцсети|продвижение|продюсер|smm|смм |лидогенерац/.test(t))
+    signals.push(['marketing','Работа с продвижением или рекламой'])
+  if(offer||/портфолио|записаться|запись на|свободные окна|открыта запись|принимаю клиент|беру проект|кейс клиент|провожу съемки|прайс|работаю с клиент|делаю на заказ|оказание услуг|дизайн проект|снимаю видео|мои услуги|веду прием/.test(t))
+    signals.push(['specialist',offer?'Предлагает услуги, спрос не установлен':'Услуги, клиентская практика или портфолио'])
+  return {signals,closed}
+}
+function evidenceURL(raw){
+  const u=new URL(raw)
+  if(u.protocol!=='https:'||u.port||u.username||u.password||!u.hostname.includes('.')||/^(?:[\d.]+|.*\.(?:local|internal))$/.test(u.hostname))throw Error('Нужна открытая ссылка https на публикацию.')
+  if(u.hostname==='t.me'){
+    const m=/^\/(?:s\/)?([a-z][a-z0-9_]{3,30}[a-z0-9])(?:\/([1-9]\d{0,10}))?\/?$/i.exec(u.pathname)
+    if(!m||['joinchat','share','proxy','login','socks','addstickers'].includes(m[1].toLowerCase()))throw Error('Разрешены только открытые страницы и посты Telegram.')
+    return 'https://t.me/'+m[1].toLowerCase()+(m[2]?'/'+m[2]:'')
+  }
+  u.hash='';u.search=''
+  return u.href
+}
+function evidenceKey(r){
+  // A programme can describe many speakers. A Telegram post is a single publication.
+  return r.url.startsWith('https://t.me/')?r.url:JSON.stringify([r.url,r.name||r.title.toLowerCase()])
+}
+function importEvidence(raw){
+  const state=market(),cfg=prospects(),counts={added:0,skipped:0,closed:0}
+  const index=new Map(state.records.map(r=>[evidenceKey(r),r]))
+  for(const [i,line] of raw.split(/\r?\n/).entries()){
+    if(!line.trim())continue
+    const cols=line.split('|').map(s=>s.trim())
+    const [kind,title,account,source,body]=cols
+    if(cols.length!==5||!publicKinds.includes(kind)||!title||title.length>110||!body||body.length>400||
+       (account!=='-'&&!/^@[a-z][a-z0-9_]{3,30}[a-z0-9]$/i.test(account)))throw Error('Проверьте поля строки '+(i+1))
+    const name=account==='-'?'':account.slice(1).toLowerCase(),url=evidenceURL(source)
+    if((kind==='Чат'||kind==='Запрос'||kind==='Вакансия')&&url.startsWith('https://t.me/')&&!/\/\d+$/.test(url))throw Error('В строке '+(i+1)+' нужна ссылка на конкретное сообщение.')
+    if(kind==='Автор'&&!name)throw Error('Для автора укажите публичный деловой профиль в строке '+(i+1))
+    if(kind==='Тема'&&name)throw Error('Тема сохраняется без личного профиля.')
+    const key=evidenceKey({name,title,url}),{signals,closed}=analysePublic(body)
+    if(closed){
+      index.delete(key)
+      state.dismissed=[...new Set([...state.dismissed,key])].slice(-1000)
+      counts.closed++;continue
+    }
+    if((!signals.length&&!['Тема','Автор'].includes(kind))||state.dismissed.includes(key)||name&&(handles.includes(name)||name===channel||name.endsWith('bot')||cfg.dismissed?.includes(name))){counts.skipped++;continue}
+    const old=index.get(key)
+    if(old&&old.body===body&&old.name===name&&old.kind===kind&&old.title===title){counts.skipped++;continue}
+    index.set(key,{kind,title,name,url,body,at:old?.at||day(),first:old&&old.name===name?(old.first||0):timeNow()})
+    counts.added++
+  }
+  state.records=[...index.values()]
+  persist(marketKey,state)
+  return counts
+}
+function showEvidenceForm(){
+  modal('Открытые публикации',`<label>Сведения из источников, по одной строке<textarea name="evidence" required rows="7" placeholder="Чат | Студия | - | https://t.me/example/15 | Ищем монтажёра для Reels"></textarea></label>
+    <p>Типы · ${publicKinds.join(', ')}. Для типа «Автор» нужна подтверждённая связь с профилем. Для «Тема» поставьте прочерк вместо профиля. Укажите автора или проект, публичный деловой @профиль или прочерк, ссылку и суть сообщения. Не добавляйте личную переписку и телефоны.</p>`,'Разобрать публикации',async d=>{
+    const n=importEvidence(d.evidence)
+    dlg.close();updateProspectPanel()
+    notify('Добавлено или обновлено · '+n.added+' · пропущено '+n.skipped+' · закрыто '+n.closed)
+  })
+}
+function marketCards(){
+  const groups=new Map()
+  for(const r of market().records){
+    if(r.kind==='Тема')continue
+    const {signals,closed}=analysePublic(r.body)
+    if(closed||(!signals.length&&r.kind!=='Автор'))continue
+    const key=r.name?'@'+r.name:evidenceKey(r)
+    if(!groups.has(key))groups.set(key,{title:r.title,name:r.name,signals:new Map(),refs:[]})
+    const card=groups.get(key)
+    card.refs.push(r)
+    for(const [k,v] of signals)card.signals.set(k,v)
+  }
+  return [...groups.values()].sort((a,b)=>Number(b.signals.has('need'))-Number(a.signals.has('need'))||Number(b.signals.has('pain'))-Number(a.signals.has('pain'))||b.refs.length-a.refs.length)
+}
+let marketFilter='all'
+function marketView(){
+  const m=market(),cards=marketCards()
+  const need=cards.filter(c=>c.signals.has('need')).length
+  const filter={all:'Все',...marketLabels}
+  return `<section class="card space"><div class="h"><h2>По публикациям · ${cards.length}</h2>${btn('market-add','Добавить публикации')}</div>
+    <p class="desc">Запросы на контент · ${need} &nbsp; Источники · ${m.records.length} &nbsp; Карточки с деловым профилем · ${cards.filter(c=>c.name).length}</p>
+    <small>Проверяйте актуальность по ссылке. Объявление может быть закрыто. Одна карточка может подходить под несколько фильтров.</small>
+    <div class="flex">${Object.entries(filter).map(([k,v])=>btn('market-view-'+k,esc(v)+' · '+cards.filter(c=>k==='all'||c.signals.has(k)).length,marketFilter===k?'primary':'')).join('')}</div>
+    ${cards.filter(c=>marketFilter==='all'||c.signals.has(marketFilter)).map(c=>`<div class="record"><div style="width:100%;overflow-wrap:anywhere">
+    <h3>${c.name?href('https://t.me/'+encodeURIComponent(c.name),c.title):esc(c.title)}</h3>
+    <p class="desc">${[...c.signals.values()].map(esc).join(' · ')}</p>
+    ${c.refs.map(r=>`<div><span>${esc(r.body)}</span><br>${href(r.url,r.kind+' · источник')} <small>Добавлено ${esc(r.at)} · ${c.name?'@'+esc(c.name):'Без личного профиля'}</small>
+    ${btn('market-remove-'+encodeURIComponent(evidenceKey(r)),'Убрать источник','link')}</div>`).join('')}</div></div>`).join('')||'<p class="desc">Нет подходящих публикаций.</p>'}
+    <details><summary>Новые площадки для проверки · ${m.venues.length}</summary><small>Площадка помогает выбрать тему. Участники автоматически в контакты не попадают.</small>
+    ${m.venues.map(v=>`<div class="record"><div>${href('https://t.me/'+encodeURIComponent(v.name),v.title)}<small>${v.kind==='group'?'Группа':'Канал'} · ${esc(v.query)}</small></div></div>`).join('')}</details></section>`
+}
+let research=null,hasResearch=false,researchError='',leadFilter='all',leadLimit=15
+let syncedResearch=''
+async function refreshResearch(){
+  if(!hasResearch)return
+  try{
+    const items=market().venues.slice(0,500)
+    const stamp=items.map(it=>it.name).join(',')
+    if(stamp&&syncedResearch!==stamp){
+      research=await request('research-sources',{items})
+      if(research.sender&&available(research.sender))syncedResearch=stamp
+    }else research=await request('research')
+    researchError=''
+  }
+  catch{researchError='Нет связи с фоновым поиском. Показаны последние доступные данные.'}
+}
+const timeNow=()=>Math.floor(Date.now()/1000)
+function candidateData(){
+  const cfg=prospects(),m=market(),hidden=new Set([...(cfg.dismissed||[]),...(cfg.hidden||[]),...handles,channel])
+  const people=new Map(),demand=new Map(),themes=new Map()
+  function put(r){
+    if(!r.name||hidden.has(r.name)||!/^[a-z][a-z0-9_]{3,30}[a-z0-9]$/.test(r.name)||r.name.endsWith('bot'))return
+    const c=people.get(r.name)||{name:r.name,refs:[],first:r.first,rank:0}
+    if(!r.first||!c.first)c.first=0
+    else c.first=Math.min(c.first,r.first)
+    if(!c.refs.some(ref=>ref.url===r.url))c.refs.push(r)
+    if(r.rank>c.rank)Object.assign(c,{rank:r.rank,title:r.title,group:r.group,reason:r.reason})
+    people.set(c.name,c)
+  }
+  for(const r of cfg.rows)put({...r,rank:1,reason:'Совпадение по имени · '+r.term})
+  for(const r of stored(authorsKey,[]))put({...r,rank:3,reason:r.term,url:'https://t.me/'+r.origin})
+  function add(r){
+    if(m.dismissed.includes(evidenceKey(r)))return
+    const flags=new Set(analysePublic(r.body).signals.map(s=>s[0]))
+    const need=(r.kind==='Запрос'&&r.native)||flags.has('need')
+    if(r.kind==='Тема'){
+      themes.set(r.url,r)
+      return
+    }
+    if(need||flags.has('pain')||r.kind==='Проблема'){
+      const stamp=r.published||r.first||Date.parse(r.at+'T00:00:00+03:00')/1000
+      if(stamp>=timeNow()-30*86400&&!demand.has(r.url))demand.set(r.url,{...r,need})
+    }
+    const group=flags.has('business')?'business':flags.has('expert')?'expert':'specialist'
+    put({...r,group,rank:r.kind==='Автор'?3:2,reason:r.body})
+  }
+  for(const r of m.records)add(r)
+  for(const r of research?.items||[]){
+    if(!/^https:\/\/t\.me\/[a-z][a-z0-9_]{3,30}[a-z0-9](?:\/[1-9]\d*)?$/.test(r.url))continue
+    add({...r,name:r.handle,body:r.reason,native:true})
+  }
+  return {people:[...people.values()].sort((a,b)=>b.rank-a.rank||(b.first||0)-(a.first||0)),
+    demand:[...demand.values()].sort((a,b)=>Number(b.need)-Number(a.need)||(b.first||0)-(a.first||0)),themes:[...themes.values()]}
+}
+function drawReadClock(){
+  const el=document.getElementById('readClock')
+  if(!el)return
+  const remain=Math.max(0,Number(el.dataset.until)-timeNow())
+  const parts=[Math.floor(remain/3600),Math.floor(remain/60)%60,remain%60]
+  el.textContent=remain?'Осталось '+parts.map(v=>String(v).padStart(2,'0')).join(':'):'Обновляю состояние…'
+}
+function readProgress(r){
+  const p=r.policy
+  if(!p||!managedService)return ''
+  const until=p.until>timeNow()?p.until:0
+  const next=until||(!p.manual&&r.sender&&!r.startup&&r.nextAt>timeNow()?r.nextAt:0)
+  const stamp=next?new Date(next*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):''
+  const label=p.manual?'Требуется проверка аккаунта':until?'Ожидание Telegram':r.startup?'Подключение':r.sender?'Фоновый поиск в Telegram':'Фоновый поиск выключен'
+  let status=p.manual?p.reason:until?p.stage+' · Telegram указал паузу '+p.seconds+' с. Добавлено 5 с запаса.':r.startup||(r.sender?r.status:'')
+  if(!status&&connectionHint)status=connectionHint
+  return `<div class="rule stack" aria-label="Состояние фонового поиска"><b>${esc(label)}</b>
+    <div>${esc(status)}</div>
+    ${p.manual?btn('retry-read','Аккаунт проверен. Повторить подключение один раз'):''}
+    ${next?'<div>'+(until?'Повтор после ':'Следующая проверка после ')+esc(stamp)+' мск · <span id="readClock" data-until="'+next+'"></span></div>':''}
+    ${p.code?'<small>Последний ответ · '+esc(p.code)+' · '+esc(p.stage)+' · '+esc(new Date(p.at*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}))+' мск</small>':''}
+    <small>Площадок в базе · ${r.total}. Между проверками от ${p.pace} с. Только чтение, без сообщений и реакций.</small></div>`
+}
+function leadPanel(){
+  const {people,demand,themes}=candidateData(),now=timeNow()
+  const dated=h=>people.filter(c=>c.first&&c.first>=now-h*3600&&c.first<=now).length
+  const authors=people.filter(c=>c.rank===3),other=people.filter(c=>c.rank===2),hints=people.filter(c=>c.rank===1)
+  const urgent=demand.filter(c=>c.need),pain=demand.filter(c=>!c.need)
+  const groups={all:['Все профили',people],authors:['Авторы',authors],business:['Деловые контакты',other],hint:['По имени',hints],
+    demand:['Запросы',urgent],pain:['Трудности',pain],themes:['Темы конкурентов',themes]}
+  const selected=groups[leadFilter][1]
+  const rows=selected.slice(0,leadLimit).map(c=>{
+    if(!c.refs)return `<div class="record"><div style="overflow-wrap:anywhere;min-width:0"><b>${esc(c.title)}</b><p class="desc">${esc(c.body)}</p>${href(c.url,'Источник')} <small>${c.published?'Публикация '+msk(c.published):'Добавлено '+esc(c.at)}</small></div></div>`
+    const label=c.rank===3?'Автор':c.rank===2?'Деловая ссылка':'Проверить имя'
+    return `<div class="record"><div style="overflow-wrap:anywhere;min-width:0;width:100%">
+      <div class="h"><strong>${href('https://t.me/'+c.name,c.title)}</strong><small>${label} · ${c.first?msk(c.first)+' '+clock(c.first):'ранее'}</small></div>
+      <div class="desc">@${esc(c.name)} · ${esc(c.reason)}</div>
+      <div class="flex">${c.refs.filter(r=>r.url).map(r=>href(r.url,new URL(r.url).hostname+' · источник')).join(' ')}
+      ${btn('lead-hide-'+c.name,'Скрыть','link')}</div></div></div>`
+  }).join('')
+  return `<section class="card space"><div class="h"><h2>Найденные профили · ${people.length}</h2>${btn('market-add','Добавить публикации')}</div>
+    <p class="desc">Новые профили за час · ${dated(1)}　За сутки · ${dated(24)}　За 7 дней · ${dated(168)}　За 30 дней · ${dated(720)}</p>
+    <small>Без повторов. В прирост входят записи с точным временем первого добавления. Контакт компании может вести на команду. Заявки проверяйте у автора. Автоматических сообщений и реакций из этого списка нет.</small>
+    <div class="flex">${Object.entries(groups).map(([k,[label,items]])=>btn('lead-view-'+k,label+' · '+items.length,leadFilter===k?'primary':'')).join('')}</div>
+    ${rows||'<p class="desc">В этом разделе пока нет результатов.</p>'}
+    ${selected.length>leadLimit?btn('lead-more','Ещё 15'):''}
+    ${prospects().hidden?.length?btn('lead-restore','Вернуть скрытые · '+prospects().hidden.length,'link'):''}
+    ${researchError?'<p class="note">'+esc(researchError)+'</p>':''}
+    ${research?`${readProgress(research)||'<p>Фоновый поиск в Telegram · '+(research.sender?'@'+esc(research.sender)+' · '+esc(research.status):'Выключен')+'</p>'}
+      <small>Успешно открыто · ${research.ok} из ${research.checked} проверенных. ${research.last?'Последняя проверка '+msk(research.last)+' '+clock(research.last)+' мск':''}</small>
+      <div class="flex">${research.sender?btn('research-stop','Остановить фоновый поиск'):choices()?btn('research-start','Запустить фоновый поиск'):''}</div>
+      <p class="desc">Темы открытых каналов за 7 дней · ${research.topics.map(t=>esc(t.topic)+' '+t.total).join(' · ')||'ещё нет данных'}</p>`:
+      '<small>Записи из веб-поиска сохраняются в этом браузере. Для встроенной фоновой проверки Telegram при следующем запуске используйте обновлённый Start.command или Start.cmd.</small>'}
+    </section>`
+}
+function updateLeads(){
+  const panel=$('#leadPanel')
+  if(panel&&page==='contacts')panel.innerHTML=leadPanel()
+}
+
+function prospectPanel(){
+  const cfg=prospects(),authors=stored(authorsKey,[])
+  const all=[...new Map([...cfg.rows,...authors].map(r=>[r.name,r])).values()]
+  return `<section class="card space"><div class="h"><h2>Настройки поиска и источники</h2><span class="tag">${cfg.on?'Включён':'Выключен'}</span></div>
+    <p class="desc">${esc(cfg.status)}</p>
+    <small>Каждые 30 минут ищем тематические группы и каналы по трём направлениям. Сверяем имя только в дополнительном поиске. Публикации разбираются отдельно, даже если у автора нет публичного профиля. Рассылки и реакции здесь не запускаются.</small>
+    <div class="flex">${cfg.on?btn('profiles-off','Остановить подбор'):choices()&&cycles?btn('profiles-on','Включить подбор','primary'):''}
+    ${cfg.at?'<small>Последний поиск · '+msk(cfg.at)+' '+clock(cfg.at)+' мск</small>':''}</div>
+    <div class="flex">${btn('channel-authors','Добавить авторов каналов')}<small>Из описаний каналов · ${authors.length}</small></div>
+    <small>Ниже — ранее найденные авторы и совпадения по имени. Результаты по деловой активности собраны в разделе «По публикациям».</small>
+    ${prospectTopics.map(([key])=>{
+      const rows=all.filter(r=>r.group===key)
+      return `<details ${rows.length&&rows.length<=5?'open':''}><summary>${owners[key]} · ${rows.length}</summary>
+        ${rows.map(r=>`<div class="record"><div>${href('https://t.me/'+encodeURIComponent(r.name),r.title)}<small>@${esc(r.name)} · ${esc(r.term)}</small>${r.origin?href('https://t.me/'+encodeURIComponent(r.origin),'Канал автора'):''}</div>${btn('dismiss-'+esc(r.name),'Убрать','link')}</div>`).join('')}</details>`
+    }).join('')}</section>${marketView()}`
+}
+function updateProspectPanel(){
+  updateLeads()
+  const box=$('#prospectPanel')
+  if(box&&page==='contacts')box.innerHTML=prospectPanel()
+}
+async function scanProfessionals(){
+  const run=async()=>{
+    const cfg=prospects()
+    if(connectionHint||!cfg.on||!available(cfg.handle)||(cfg.mode==='context'&&Date.now()/1000<cfg.next))return
+    cfg.mode='context'
+    cfg.next=Math.floor(Date.now()/1000)+1800
+    cfg.status='Идёт поиск тематических площадок…'
+    persist(prospectsKey,cfg);updateProspectPanel()
+    const terms=[],fresh=[],venues=[]
+    const active=()=>prospects().on&&prospects().id===cfg.id
+    try{
+      const turn=cfg.contextTurn||0
+      if(local&&upgraded)mergeCatalog((await request('sources')).items)
+      for(const [area,queries] of marketTopics){
+        if(!active())return
+        const term=queries[turn%queries.length]
+        terms.push(term)
+        const result=await request('search',{handle:cfg.handle,query:term})
+        for(const row of result.items){
+          if(!['channel','group'].includes(row.kind)||!/^[a-z][a-z0-9_]{3,30}[a-z0-9]$/.test(row.name)||row.name===channel||
+             /казино|ставки на спорт|порно|схемы заработка|криптосигнал/i.test(row.title))continue
+          venues.push({name:row.name,kind:row.kind,title:row.title.slice(0,140),query:area+' · '+term})
+        }
+      }
+      if(!active())return
+      const state=market()
+      const knownVenues=new Set([...state.venues,...directory,...audience().items].map(v=>v.name))
+      const newVenues=venues.filter(v=>!knownVenues.has(v.name)&&knownVenues.add(v.name))
+      state.venues=[...newVenues,...state.venues].slice(0,500);persist(marketKey,state)
+      // One supplementary profile search. No title match is required for public evidence.
+      const [group,queries]=prospectTopics[turn%prospectTopics.length]
+      const term=queries[Math.floor(turn/prospectTopics.length)%queries.length]
+      const result=await request('people',{handle:cfg.handle,query:term})
+      for(const row of result.items){
+        if(nameHint(row,term,cfg.handle))fresh.push({group,name:row.name,title:row.title.slice(0,100),term,first:timeNow()})
+      }
+      if(!active())return
+      const current=prospects()
+      const known=new Set([...current.rows.map(r=>r.name),...Object.values(books()).flat(),...stored(authorsKey,[]).map(r=>r.name),...market().records.map(r=>r.name),...(current.dismissed||[])])
+      const added=fresh.filter(r=>!known.has(r.name)&&known.add(r.name))
+      current.rows=[...added,...current.rows].slice(0,200)
+      current.contextTurn=turn+1;current.at=Math.floor(Date.now()/1000)
+      current.status=terms.join(' · ')+' · новых площадок '+newVenues.length+' · дополнительных совпадений по имени '+added.length
+      persist(prospectsKey,current)
+    }catch(ex){
+      const current=prospects()
+      if(current.id===cfg.id&&current.on){
+        if(ex.temporary)persist(prospectsKey,{...current,next:timeNow()+300,status:'Нет связи. Проверим площадки через пять минут.'})
+        else persist(prospectsKey,{...current,on:false,status:'Поиск приостановлен. '+ex.message})
+      }
+    }finally{updateProspectPanel()}
+  }
+  if(typeof navigator!=='undefined'&&navigator.locks)return navigator.locks.request(prospectsKey,{ifAvailable:true},lock=>lock?run():null)
+  return run()
+}
+function contactsView(){
+  const job=jobs[owner],locked=!!job,list=namesFor(owner)
+  const active=new Set(Object.values(jobs).flatMap(j=>j.selected))
+  const senders=handles.filter(available),selectable=list.some(n=>!active.has(n)&&!(visitInfo(n).visits>=6))
+  return `<div id="leadPanel">${leadPanel()}</div><div class="grid equal space"><section class="card"><h2>Списки для расписания</h2>
+  <div class="flex">${Object.entries(owners).map(([v,n])=>btn('owner-'+v,n+' · '+namesFor(v).length,owner===v?'primary':'')).join('')}</div>
+  <label>Рабочий аккаунт<select id="sender" ${locked?'disabled':''}>${options(senders.length?Object.fromEntries(senders.map(h=>[h,'@'+h])):{'':'Без подключения'},job?.handle||draftSender)}</select></label>
+  ${owner==='found'?'<p class="desc">Авторы, которым уже ответили на просьбу о лайке. Разовая просьба не включает повторные визиты.</p>':`
+  ${roles[owner]?'<p class="desc">Добавляйте целевые профили по имени или ссылке. Просьба поставить лайк для добавления не нужна.</p>'+peopleSearch():''}
+  <form id="importBook" class="stack">
+  <label>Контакты Telegram · JSON, CSV или TXT<input type="file" name="file" accept=".json,.csv,.txt"></label>
+  <label>Или вставьте имена и ссылки<textarea rows="3" name="names" placeholder="@username&#10;https://t.me/username"></textarea></label>
+  <button>Добавить в список</button></form>
+  ${locked?'<small>Новые имена не включаются в действующее расписание автоматически.</small>':''}`}
+  ${bookStatus?'<p class="note">'+esc(bookStatus)+'</p>':''}
+  <details><summary>Как подготовить контакты</summary><p>В Telegram Desktop выберите «Настройки» → «Продвинутые настройки» → «Экспорт данных Telegram». Выберите список контактов и формат JSON. Загрузите result.json.</p>
+  <p>Номера сверяются только с контактами подключённого аккаунта на этом компьютере. Если имя не найдено, добавьте его через @. Телефоны и файл не сохраняются.</p></details>
+  <small>Загруженные списки сохраняются в этом браузере. На одном компьютере у человека единый цикл для всех списков и отправителей. Между компьютерами синхронизации нет.</small>
+  </section><section class="card"><div class="h"><h2>Шесть визитов</h2><span class="tag">${locked?'Включены':'Выключены'}</span></div>
+  <p>Если истории есть вовремя · дни 1, 2, 4, 9, 14 и 19</p><p class="desc">После первого визита ждём сутки, затем двое суток, затем три раза по пять суток. Если нет новых историй, шаг сохраняется. Повторная проверка встаёт в очередь через 30 минут. Интервал отсчитывается от первой подтверждённой реакции за визит. После шестого цикл завершается.</p>
+  ${locked?`<p class="green">@${esc(job.handle)} · осталось контактов ${job.total}</p><p>${esc(job.status)}</p><p class="desc">Ближайшая проверка · ${job.next<=Date.now()/1000?'в очереди':msk(job.next)+' '+clock(job.next)+' мск'}</p>${btn('stop-job','Остановить расписание','primary')}`:
+  `<p class="desc">На каждую новую открытую историю ставим одну реакцию по подписи. Сложные темы попадут в «Проверить». Фото, видео и речь не распознаются.</p>
+  <label>Если нет подписи или тема неясна<select id="fallback">${chips('❤️')}<option value="">Оставить для проверки</option></select></label>
+  ${!cycles?'<p class="note">'+restartTip+'</p>':''}
+  <button class="primary" data-act="start-job" ${cycles&&senders.length&&selectable?'':'disabled'}>Настроить запуск</button>`}
+  ${paused.length?'<p class="note">Приостановлены '+paused.map(h=>'@'+esc(h)).join(', ')+'. Проверьте соединение и ограничения в Telegram.</p>':''}
+  <small>После перезапуска включите расписание заново. Прогресс сохраняется. При ограничении Telegram отправка останавливается.</small>
+  ${btn('refresh-jobs','Обновить статус')}${btn('reactions','История реакций →','link')}</section></div>
+  <div id="prospectPanel">${cycles?prospectPanel():''}</div>
+  <section class="card space"><div class="h"><h2>Список · ${owners[owner]} · ${list.length}</h2>${!locked&&selectable?btn('pick-all','Выбрать всех')+btn('pick-none','Снять отметки','link'):''}</div>
+  <div class="contactGrid">${list.map(n=>contactCard(n,locked,active)).join('')}</div>
+  ${list.length?'':'<p class="desc">'+(owner==='found'?'Пока нет авторов из поиска.':'Добавьте контакты. Импорт сам по себе ничего не отправляет.')+'</p>'}</section>`
+}
+async function importBook(e){
+  e.preventDefault()
+  const f=e.target,person=owner,handle=$('#sender').value,file=f.elements.file.files[0],submit=f.querySelector('button')
+  submit.disabled=true
+  try{
+    if(file?.size>10000000)throw Error('Выберите файл только с контактами до 10 МБ.')
+    const parts=[parseBook(f.elements.names.value)]
+    if(file)parts.push(parseBook(await file.text()))
+    const phones=[...new Set(parts.flatMap(x=>x.numbers))]
+    const names=parts.flatMap(x=>x.names)
+    let matched=[]
+    if(phones.length&&upgraded&&available(handle))matched=(await request('match',{handle,numbers:phones})).names
+    if(!f.isConnected||owner!==person)return
+    const book=books()
+    book[person]??=[]
+    const before=book[person].length
+    book[person]=[...new Set([...book[person],...names,...matched])].filter(n=>n!==handle).sort()
+    persist(bookKey,book)
+    bookStatus='Добавлено '+Math.max(0,book[person].length-before)+'. Без совпадения по номеру '+(phones.length-matched.length)+'. Пропущено строк '+parts.reduce((sum,p)=>sum+p.bad,0)+'. Повторы исключены.'
+    if(phones.length>matched.length)bookStatus+=' Для остальных нужны @имена или повторный импорт после подключения обновлённой программы.'
+    render()
+  }catch(ex){notify(ex.message)}
+  finally{submit.disabled=false}
+}
+function startJob(){
+  const names=[...document.querySelectorAll('input[name=pick]:checked:not(:disabled)')].map(i=>i.value)
+  const handle=$('#sender').value,fallback=$('#fallback').value||null,who=owner
+  if(!names.length)throw Error('Сначала отметьте контакты в списке ниже.')
+  modal('Запустить регулярные реакции?',`<p>Список «${owners[who]}» · отправитель @${esc(handle)} · ${names.length} контактов</p>
+  <div class="scrollNames">${names.map(n=>'@'+esc(n)).join(', ')}</div><p>Одна реакция на каждую подходящую публичную историю. Всего шесть визитов с паузами 1, 2, 5, 5 и 5 суток. Пустые проверки не считаются. Пройденные визиты сохраняются. Если тема неясна · ${fallback||'ручная проверка'}.</p>
+  <p class="note">Новые контакты встанут в очередь. Для остальных сохранятся их сроки. Автор увидит профиль отправителя. Нежелательные реакции могут привести к ограничениям Telegram.</p>
+  <label class="check"><input type="checkbox" required>Выбранные люди ожидают регулярные реакции. Подтверждаю запуск до завершения цикла.</label>`,'Включить расписание',async()=>{
+    await request('start',{handle,owner:who,names,fallback,confirmed:true})
+    dlg.close();await sync();render();notify('Расписание включено.')
+  })
+}
+function logTable(p){
+  return `<section class="card" style="margin-top:22px"><div class="h"><h2>Дневные замеры</h2>${btn('csv','Скачать таблицу')}</div>
+  ${!p.data.length?'<p class="desc">Запишите первое число подписчиков за день. Каждая дата хранит только последний замер.</p>':
+  '<div class="table"><table><thead><tr><th>Дата</th><th>Всего</th><th>Изменение</th><th>Новые авторы</th><th>По ссылкам</th><th>Заявки</th><th></th></tr></thead><tbody>'+
+    p.data.map((r,i)=>'<tr><td>'+dateLabel(r.date)+'</td><td>'+fmt(r.total)+'</td><td>'+signed(r.total-(i?p.data[i-1].total:state.plan.base))+'</td><td>'+fmt(r.reach)+'</td><td>'+fmt(r.joins)+'</td><td>'+fmt(r.leads)+'</td><td>'+btn('date-'+r.date,'Изменить','link')+'</td></tr>').reverse().join('')+'</tbody></table></div>'}
+  <small>Изменение считается с предыдущего замера и включает отписки. Число вступлений по ссылкам вписывается отдельно и не прибавляется к общему росту.</small></section>`
+}
+function render(){
+  const p=calc(), ok=ready&&handles.filter(available).length>0
+  $('#nav').innerHTML=Object.entries(pages).map(([v,n])=>btn(v,n,v===page?'active':'')).join('')
+  reflectConnection()
+  const titles={...pages,home:'Рост канала',profiles:'Аккаунты Telegram',story:'Реакции на истории',journal:'Журнал роста'}
+  main.innerHTML=`<div class="h pagehead"><div><h1>${titles[page]}</h1><div class="subline">${icon('tg')}${dest}</div></div>
+  <div class="actions">${page==='reactions'?btn('reload-rx','Обновить')+btn('add-prior','Внести прошлую','primary','plus'):page==='contacts'?btn('refresh-jobs','Обновить'):page==='audience'?btn('story','Истории'):page==='profiles'?btn('new','Добавить аккаунт','primary','plus'):page==='story'?btn('profiles','Аккаунты','','user'):btn('plan','Настроить план','','settings')+btn('log','Внести замер','primary','plus')}</div></div>
+  ${hosted?'<div class="note space"><strong>VzrivProdazh · веб-версия</strong><p>Здесь доступны план, журнал и каталог. Для контактов, отправки и данных Telegram откройте программу на своём компьютере.</p><a class="button" href="http://127.0.0.1:18764/" target="_self" rel="noopener noreferrer">Открыть локальную панель →</a></div>':''}
+  ${storageOK?'':'<p class="note">Браузер блокирует сохранение. Проверьте доступ к локальному хранилищу.</p>'}
+  ${!state.confirmed&&['home','journal'].includes(page)?'<div class="subline" style="margin-top:17px">База 123 взята из открытой страницы канала. '+btn('plan','Подтвердить старт','link')+'</div>':''}
+  ${page==='home'?'<div class="grid"><section class="card">'+summary(p)+'</section><section class="card">'+funnel(p)+'</section><section class="card">'+accounts()+'</section><section class="card">'+scenario(p)+'</section></div>':
+    page==='profiles'?'<div class="grid"><section class="card">'+accounts(true)+'</section><section class="card">'+help()+'</section></div>':
+    page==='reactions'?historyView():page==='contacts'?(hosted?'<section class="card space"><h2>Личные списки</h2><p>Импорт и расписание доступны только в локальной панели.</p></section>':contactsView()):page==='audience'?discoveryCard()+audienceView():
+    page==='journal'?logTable(p)+'<div class="grid"><section class="card">'+summary(p)+'</section><section class="card">'+scenario(p)+'</section></div>':story()}`
+  if(page==='story')$('#review').onsubmit=review
+  if(page==='reactions')$('#rxFilters').onchange=e=>{filters[e.target.name]=e.target.value;limit=50;render()}
+  if(page==='contacts'&&!hosted){
+    if($('#people'))$('#people').onsubmit=searchPeople
+    if($('#importBook'))$('#importBook').onsubmit=importBook
+    $('#sender').onchange=e=>draftSender=e.target.value
+  }
+  if(page==='audience')bindAudience()
+}
+function modal(title,html,button,callback){
+  dlg.innerHTML='<div class="h"><h2>'+esc(title)+'</h2><button type="button" aria-label="Закрыть" data-act="close">✕</button></div><form class="stack" id="form">'+html+'<p class="error" role="alert" hidden></p><button class="primary">'+button+'</button></form>'
+  if(!dlg.open)dlg.showModal()
+  const f=$('#form')
+  f.onsubmit=async e=>{
+    e.preventDefault()
+    const submit=f.querySelector('button.primary'),error=f.querySelector('.error')
+    submit.disabled=true
+    try{await callback(Object.fromEntries(new FormData(f)),f)}
+    catch(ex){error.hidden=false;error.textContent=ex.message}
+    finally{submit.disabled=false}
+  }
+}
+function number(id,label,n,min=0,max=1000000000,step=1){
+  return '<label>'+label+'<input required type="number" name="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+n+'"></label>'
+}
+function plan(nextLog=false){
+  const p=state.plan
+  modal('План на 30 дней',`<fieldset><label>Первый день<input type="date" name="start" min="2020-01-01" max="${day()}" value="${p.start}" required></label>
+  ${number('base','Подписчиков на старте',p.base)}${number('goal','Целевой прирост',p.goal,1)}${number('reach','Новых авторов в день',p.reach)}</fieldset>
+  ${choices()?'<label>Сверить старт через аккаунт<select id="counter">'+choices()+'</select></label>'+btn('baseline','Получить стартовое число из Telegram'):''}
+  <p class="desc">Конверсия каждого шага в процентах</p>
+  <fieldset>${number('profile','Открыли профиль',p.profile,0,100,.01)}${number('channel','Перешли в канал',p.channel,0,100,.01)}${number('join','Подписались',p.join,0,100,.01)}</fieldset>
+  <p class="desc">Прогноз до конца текущего периода</p>
+  <fieldset>${number('loss','Ожидаемые отписки',p.loss)}${number('other','Из других источников',p.other)}</fieldset>
+  <small>Стартовое число фиксируется до первых действий. События считаем по Москве. Один человек за месяц учитывается один раз.</small>`,'Сохранить план',data=>{
+    if(state.rows.some(r=>r.date<data.start||r.date>=dateOffset(data.start,30)))throw Error('Новый период исключает сохранённые замеры. Оставьте исходный период.')
+    for(const k in data)if(k!=='start')data[k]=Number(data[k])
+    save({...state,plan:data,confirmed:true},'План пересчитан'); if(nextLog)log()
+  })
+}
+function log(date){
+  if(!state.confirmed){plan(true);return}
+  const p=calc(), last=dateOffset(p.stop,-1)
+  const target=date||(day()>last?last:day())
+  const row=state.rows.find(r=>r.date===target)||{}
+  modal('Замер за день',`<label>Дата<input type="date" name="date" required min="${state.plan.start}" max="${day()>last?last:day()}" value="${target}"></label>
+  ${number('total','Сколько подписчиков в канале сейчас',row.total??'')}
+  ${choices()?`<label id="countLabel">Проверить через аккаунт<select id="counter">${choices()}</select></label>${btn('count','Получить число из Telegram')}`:''}
+  <small>Дополнительные показатели за один день. Неизвестные значения оставьте пустыми.</small>
+  <fieldset>${['reach','joins','leads'].map((k,i)=>number(k,['Новых авторов','Вступили по ссылкам','Заявок'][i],row[k]??'').replace('required ','')).join('')}</fieldset>
+  <small>Повторная запись этой даты заменяет замер. Если база пока не подтверждена, сначала настройте план.</small>`,'Сохранить замер',d=>{
+    if(!state.confirmed)throw Error('Сначала подтвердите стартовое число в настройках плана.')
+    for(const k in d)if(k!=='date')d[k]=d[k]===''?null:Number(d[k])
+    save({...state,rows:[...state.rows.filter(r=>r.date!==d.date),d]},'Журнал обновлён')
+  })
+  $('#form [name=date]').onchange=e=>{if(e.target.value&&e.target.validity.valid)log(e.target.value)}
+  if($('#counter')&&target!==day()){$('#countLabel').hidden=true;$('[data-act="count"]').hidden=true}
+}
+const templates=[
+ ['Контент, который продаёт','Как из видео с телефона сделать контент'],
+ ['Команда The Start Machine','Ролики и карусели из ваших материалов'],
+ ['Спроси меня · Команда','Помогаем экспертам снимать короткие видео']
+]
+function preview(p){
+  return '<div class="preview">'+avatar(p)+'<h2>'+esc(p.name)+'</h2><small>@'+esc(p.handle||'имя_аккаунта')+'</small><p>'+esc(p.text)+'</p>'+(p.invite?'<span class="blue">'+esc(p.invite)+'</span>':dest)+'</div>'
+}
+function edit(index=-1,handle=''){
+  const p=state.profiles[index]||{handle,name:templates[0][0],text:templates[0][1]}
+  let photo=p.photo||''
+  modal(index<0?'Добавить рабочий профиль':'Оформление профиля',`
+    <div id="preview"></div>
+    <label>Имя пользователя в Telegram<input name="handle" placeholder="@team_example" value="${esc(p.handle)}" maxlength="33" required ${p.handle?'readonly':''}></label>
+    <label>Шаблон оформления<select id="template"><option value="">Свой вариант</option>${templates.map(([name],i)=>'<option value="'+i+'">'+name+'</option>').join('')}</select></label>
+    <label>Отображаемое имя<input name="name" maxlength="64" required value="${esc(p.name)}"></label>
+    <label>О себе · <span id="limit"></span><input name="text" required maxlength="${70-bio('').length}" value="${esc(p.text)}"></label>
+    <label>Ссылка для учёта подписок · по желанию<input name="invite" value="${esc(p.invite||'')}" placeholder="https://t.me/+…" maxlength="54"></label>
+    <small>Создайте отдельную пригласительную ссылку канала в Telegram. Для проверки ссылки рабочий профиль должен быть подписан на канал. Если оставить поле пустым, используем общий адрес.</small>
+    <div><label>Фотография профиля<input id="file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <label class="check" style="margin:12px 0"><input type="checkbox" id="frame" disabled>Красная и жёлтая рамка · загрузите исходный портрет</label>
+    ${btn('clearphoto','Убрать фото из черновика','link')}</div>
+    <small>Адрес канала подставляется автоматически. Сохранение черновика не меняет Telegram.</small>
+    ${index>=0?btn('remove-'+index,'Удалить локальный черновик'):''}`,'Сохранить черновик',d=>{
+      const h=normalize(d.handle)
+      d.invite=d.invite.trim()
+      if(d.invite&&!/^https:\/\/t\.me\/\+[A-Za-z0-9_-]{8,40}$/.test(d.invite))throw Error('Проверьте пригласительную ссылку Telegram.')
+      if(d.invite&&state.profiles.some((x,i)=>x.invite===d.invite&&i!==index))throw Error('Эта ссылка уже присвоена другому аккаунту.')
+      if(bio(d.text,d.invite).length>70)throw Error('Сократите описание вместе со ссылкой до 70 символов.')
+      if(!d.name.trim()||!d.text.trim()||bio(d.text).length>70||/[@\n\r]|https?:\/\/|t\.me\//i.test(d.text))throw Error('Заполните имя и короткое описание без ссылок.')
+      if(state.profiles.some((x,i)=>i!==index&&x.handle===h))throw Error('Такой профиль уже есть.')
+      const profiles=state.profiles.slice()
+      profiles[index<0?profiles.length:index]={handle:h,name:d.name.trim(),text:d.text.trim(),invite:d.invite,photo}
+      save({...state,profiles},'Черновик сохранён на этом устройстве')
+    })
+  const f=$('#form'),fields=f.elements
+  function redraw(){
+    $('#preview').innerHTML=preview({handle:fields.handle.value.replace(/^@/,''),name:fields.namedItem('name').value,text:fields.text.value,invite:fields.invite.value,photo})
+    $('#limit').textContent=bio(fields.text.value,fields.invite.value.trim()).length+' из 70, включая канал'
+  }
+  f.oninput=redraw
+  $('#template').onchange=e=>{
+    if(e.target.value!==''){
+      const [name,text]=templates[+e.target.value]
+      fields.namedItem('name').value=name;fields.text.value=text;redraw()
+    }
+  }
+  const frame=$('#frame')
+  frame.onchange=()=>$('#file').dispatchEvent(new Event('change'))
+  $('#file').onchange=async e=>{
+    const file=e.target.files[0];if(!file)return
+    const err=f.querySelector('.error'),button=f.querySelector('button.primary')
+    button.disabled=true;frame.disabled=true;err.hidden=true
+    try{
+      if(file.size>10000000||!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error()
+      const img=await createImageBitmap(file),size=Math.min(img.width,img.height)
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=512
+      const context=canvas.getContext('2d')
+      if(frame.checked){
+        const disc=(r,color)=>{
+          context.beginPath();context.arc(256,256,r,0,Math.PI*2)
+          context.fillStyle=color;context.fill()
+        }
+        context.fillStyle='#ed0028';context.fillRect(0,0,512,512)
+        disc(236,'#ffda00');disc(218,'#241719');disc(213,'#161617')
+        context.clip()
+        const side=img.height>img.width*1.25?size*.72:size
+        const y=side===size?(img.height-size)/2:(img.height-side)*.175
+        context.drawImage(img,(img.width-side)/2,y,side,side,43,43,426,426)
+      }else context.drawImage(img,(img.width-size)/2,(img.height-size)/2,size,size,0,0,512,512)
+      img.close()
+      if(f.isConnected&&e.target.files[0]===file){photo=canvas.toDataURL('image/jpeg',.84);redraw()}
+    }catch{err.hidden=false;err.textContent='Выберите изображение JPEG, PNG или WebP до 10 МБ.'}
+    finally{button.disabled=false;frame.disabled=false}
+  }
+  $('[data-act="clearphoto"]').onclick=()=>{photo='';$('#file').value='';frame.checked=false;frame.disabled=true;redraw()}
+  redraw()
+}
+function apply(p){
+  modal('Изменить профиль в Telegram?',preview(p)+
+  '<p class="note">Заменим имя и описание @'+esc(p.handle)+', очистим отдельное поле фамилии. Имя пользователя останется прежним.</p>'+
+  (p.photo?'<label class="check"><input type="checkbox" name="upload">Загрузить фотографию из черновика. Без отметки останется текущее фото.</label>':'')+
+  '<label class="check"><input type="checkbox" required>Подтверждаю оформление этого рабочего аккаунта.</label>','Применить в Telegram',async d=>{
+    await request('apply',{...p,photo:d.upload?p.photo:'',confirmed:true})
+    dlg.close();notify('Telegram подтвердил изменение профиля.')
+  })
+}
+function csv(){
+  const columns=['date','total','reach','joins','leads']
+  const content='\uFEFFДата;Подписчики;Новые авторы;По ссылкам;Заявки\r\n'+calc().data.map(r=>columns.map(c=>r[c]??'').join(';')).join('\r\n')
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'}))
+  a.download='telegram-'+state.plan.start+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-act]');if(!b)return
+  const a=b.dataset.act
+  try{
+    if(Object.hasOwn(pages,a)){
+      page=a
+      if(local)history.replaceState(null,'','#'+a)
+      await sync();if(page==='reactions'||page==='story')await loadEvents();render();window.scrollTo(0,0)
+    }else if(a==='close')dlg.close()
+    else if(a==='add-prior')addPast()
+    else if(a==='reload-rx'){await sync();await loadEvents();render()}
+    else if(a==='reset-rx'){filters={};limit=50;render()}
+    else if(a==='more-rx'){limit+=50;render()}
+    else if(a==='discovery-stop'){await request(a);await sync();render();notify('Поиск приглашений остановлен.')}
+    else if(a==='discovery-start'){
+      modal('Поиск приглашений','<label>Рабочий аккаунт<select name="handle">'+choices()+'</select></label><p>Пока программа работает, она будет искать публичные группы и ставить ❤️ по прямым просьбам авторов. После повторного входа поиск возобновится. Остановить его можно в этом разделе.</p>','Включить',async d=>{
+        await request(a,{handle:d.handle,confirmed:true});dlg.close();await sync();render()
+      })
+    }
+    else if(a==='refresh-jobs'){await sync();render()}
+    else if(a==='defaults')$('#findTopics textarea').value=topics.join(', ')
+    else if(a.startsWith('fav-')){
+      const cfg=audience(),name=a.slice(4)
+      cfg.stars=cfg.stars.includes(name)?cfg.stars.filter(n=>n!==name):[...cfg.stars,name]
+      persist(audKey,cfg);render()
+    }else if(a.startsWith('include-')){
+      const n=a.slice(8)
+      if(!roles[owner]||!personResults.some(r=>r.name===n))return
+      const book=books()
+      book[owner]=[...new Set([...(book[owner]||[]),n])].sort()
+      persist(bookKey,book);bookStatus='Добавлен @'+n;render()
+    }else if(a.startsWith('owner-')){personResults=[];personNotice='';owner=a.slice(6);bookStatus='';draftSender='';render()}
+    else if(a==='pick-all'||a==='pick-none'){
+      for(const i of document.querySelectorAll('input[name=pick]:not(:disabled)'))i.checked=a==='pick-all'
+    }else if(a.startsWith('drop-')){
+      const book=books()
+      book[owner]=book[owner].filter(n=>n!==a.slice(5));persist(bookKey,book);bookStatus='';render()
+    }else if(a==='profiles-on'){
+      const handle=$('#sender').value
+      if(!available(handle))return notify('Выберите подключённый рабочий аккаунт.')
+      persist(prospectsKey,{...prospects(),handle,on:true,id:Date.now(),next:0})
+      await scanProfessionals()
+    }
+    else if(a==='profiles-off'){
+      persist(prospectsKey,{...prospects(),on:false,status:'Поиск остановлен.'});updateProspectPanel()
+    }
+    else if(a.startsWith('lead-view-')){leadFilter=a.slice(10);leadLimit=15;updateLeads()}
+    else if(a==='lead-restore'){
+      const cfg=prospects()
+      cfg.hidden=[]
+      persist(prospectsKey,cfg);updateLeads()
+    }
+    else if(a==='lead-more'){leadLimit+=15;updateLeads()}
+    else if(a.startsWith('lead-hide-')){
+      const cfg=prospects(),name=a.slice(10)
+      cfg.hidden=[...new Set([...(cfg.hidden||[]),name])]
+      persist(prospectsKey,cfg);updateLeads()
+    }
+    else if(a==='retry-read'){
+      await request(a,{confirmed:true});await sync();render()
+    }
+    else if(a==='research-start'||a==='research-stop'){
+      await request(a,{handle:$('#sender').value});await refreshResearch();updateLeads()
+    }
+    else if(a==='market-add')showEvidenceForm()
+    else if(a.startsWith('market-view-')){marketFilter=a.slice('market-view-'.length);updateProspectPanel()}
+    else if(a.startsWith('market-remove-')){
+      const url=decodeURIComponent(a.slice('market-remove-'.length)),m=market()
+      m.records=m.records.filter(r=>evidenceKey(r)!==url)
+      m.dismissed=[...m.dismissed,url].slice(-1000)
+      persist(marketKey,m);updateProspectPanel()
+    }
+    else if(a==='channel-authors')importAuthors()
+    else if(a.startsWith('dismiss-')){
+      const cfg=prospects(),name=a.slice(8)
+      persist(authorsKey,stored(authorsKey,[]).filter(r=>r.name!==name))
+      cfg.rows=cfg.rows.filter(r=>r.name!==name)
+      cfg.dismissed=[...(cfg.dismissed||[]),name].slice(-500)
+      persist(prospectsKey,cfg);updateProspectPanel()
+    }
+    else if(a==='start-job')startJob()
+    else if(a.startsWith('halt-')){await request('stop-author',{author:a.slice(5)});await sync();render();notify('Визиты остановлены во всех списках.')}
+    else if(a==='stop-job'){await request('stop',{owner});await sync();render();notify('Расписание остановлено.')}
+    else if(a==='plan')plan()
+    else if(a==='log')log()
+    else if(a==='csv')csv()
+    else if(a==='new')edit()
+    else if(a==='count'||a==='baseline'){
+      b.disabled=true
+      if(a==='baseline'&&$('#form [name=start]').value!==day())throw Error('Для прошлой даты введите число на начало периода вручную.')
+      const {total}=await request('count',{handle:$('#counter').value})
+      if(b.isConnected)$(a==='count'?'#form [name=total]':'#form [name=base]').value=total
+    }else if(a.startsWith('date-'))log(a.slice(5))
+    else if(a.startsWith('setup-'))edit(-1,a.slice(6))
+    else if(a.startsWith('edit-'))edit(+a.slice(5))
+    else if(a.startsWith('apply-'))apply(state.profiles[+a.slice(6)])
+    else if(a.startsWith('remove-')&&confirm('Удалить только локальный черновик? Аккаунт Telegram останется без изменений.')){
+      save({...state,profiles:state.profiles.filter((_,i)=>i!==+a.slice(7))},'Черновик удалён')
+    }
+  }catch(ex){
+    if(dlg.open){const err=dlg.querySelector('.error');err.hidden=false;err.textContent=ex.message}
+    else notify(ex.message)
+  }finally{b.disabled=false}
+})
+window.addEventListener('storage',e=>{if(e.key===key&&e.newValue){dlg.close();state=JSON.parse(e.newValue);render();notify('Открыты изменения из другой вкладки.')}})
+// VzrivProdazh Pages connector v1. Runs on the loopback origin only.
+function servePages(){
+  const target='https://aevkone.github.io'
+  const allowed=new Set([key,rxKey,bookKey,audKey,prospectsKey,authorsKey,marketKey])
+  const actions=new Set(('accounts cycles history research sources people search review series count match research-sources research-start research-stop retry-read stop-author stop start apply react discovery-start discovery-stop').split(' '))
+  const prompts={react:'Поставить реакцию',start:'Запустить расписание реакций',apply:'Изменить профиль', 'discovery-start':'Запустить поиск с реакциями'}
+  const read=()=>Object.fromEntries([...allowed].map(k=>[k,localStorage.getItem(k)]))
+  let port=null, live=false, peer=window.opener
+  $('header').hidden=true
+  function screen(title,desc,action,callback){
+    main.innerHTML='<section class="card stack"><small>The Start Machine · VzrivProdazh</small><h1>'+esc(title)+'</h1><p>'+esc(desc)+'</p><button class="primary" id="pairButton">'+esc(action)+'</button></section>'
+    $('#pairButton').onclick=callback
+  }
+  function stop(){
+    live=false
+    if(port){port.postMessage({type:'bye'});port.close();port=null}
+    screen('Связь завершена','Продолжить работу можно в панели на GitHub Pages.','Закрыть окно',()=>window.close())
+  }
+  function current(){
+    if(!live||peer.closed){stop();return false}
+    return true
+  }
+  async function handle({data:m}){
+    if(!current()||!Number.isSafeInteger(m?.id))return
+    const reply=payload=>{if(live)port.postMessage({id:m.id,...payload})}
+    try{
+      if(m.op==='write'&&allowed.has(m.key)&&typeof m.value==='string'){
+        const v=JSON.parse(m.value)
+        if(!v||typeof v!=='object')throw Error('Недопустимый формат записи.')
+        if(localStorage.getItem(m.key)!==m.before)throw Error('Данные на Mac изменились в другой вкладке. Подключитесь заново.')
+        localStorage.setItem(m.key,m.value)
+        reply({result:true})
+      }else if(m.op==='api'&&actions.has(m.action)){
+        if(Object.hasOwn(prompts,m.action)&&!window.confirm(prompts[m.action]+' для @'+String(m.data?.handle||'')+' в Telegram?'))throw Error('Действие отменено на Mac.')
+        reply({result:await request(m.action,m.data)})
+      }else throw Error('Эта команда недоступна.')
+    }catch(e){reply({error:e.message,temporary:!!e.temporary,rejected:!!e.rejected})}
+  }
+  window.addEventListener('message',e=>{
+    if(port||!peer||e.origin!==target||e.source!==peer||e.data!=='vzriv:hello:1'||e.ports.length!==1)return
+    port=e.ports[0]
+    screen('Подключить эту вкладку?','Только если вы сами открыли VzrivProdazh на aevkone.github.io. Вкладка получит доступ к контактам, журналу и управлению Telegram до отключения. Ключи и сеанс останутся на Mac.','Подключить к GitHub Pages',()=>{
+      if(live||!port||peer.closed)return stop()
+      try{
+        const data=read()
+        live=true
+        port.onmessage=handle
+        port.postMessage({type:'ready',data})
+        screen('Mac подключён','Вернитесь в панель на GitHub Pages. Оставьте это окно открытым. Для отправки реакций, запуска расписания и изменения профиля здесь появится подтверждение.','Отключить',stop)
+        peer.focus()
+      }catch{stop()}
+    })
+  })
+  window.addEventListener('storage',e=>{
+    if(live&&e.storageArea===localStorage&&(e.key===null||allowed.has(e.key)))port.postMessage({type:'changed',data:read()})
+  })
+  window.addEventListener('pagehide',stop)
+  setInterval(()=>{if(live&&peer.closed)stop()},2000)
+  screen('Подключение к панели','Если запрос не появился, разрешите открытие окон для панели или откройте GitHub Pages отсюда. Используйте тот же браузер, где работали с контактами.','Открыть GitHub Pages',()=>{
+    if(port||live)return
+    peer=window.open(target+'/VzrivProdazh/#pair-contacts','_blank')
+  })
+  if(peer)peer.postMessage('vzriv:mac:1',target)
+}
+if(local&&location.hash==='#pair'){servePages()}else{
+render()
+if(local){
+  const refreshDaily=()=>{
+    const cfg=audience()
+    if(!connectionHint&&upgraded&&cfg.auto&&available(cfg.handle)&&Date.now()/1000-cfg.when>=86400)
+      findAudience(cfg).catch(ex=>notify(ex.message))
+  }
+  const fragment=location.hash.slice(1)
+  if(Object.hasOwn(pages,fragment))page=fragment
+  window.addEventListener('hashchange',async()=>{
+    const target=location.hash.slice(1)||'home'
+    if(!Object.hasOwn(pages,target)||target===page)return
+    page=target;await sync()
+    if(page==='reactions'||page==='story')await loadEvents()
+    render();window.scrollTo(0,0)
+  })
+  sync().then(async()=>{if(page==='reactions'||page==='story')await loadEvents();render();refreshDaily();if(upgraded)scanProfessionals().catch(ex=>notify(ex.message))})
+  setInterval(async()=>{
+    if(!upgraded||page!=='reactions'||dlg.open||document.hidden||document.activeElement?.closest?.('#rxFilters'))return
+    const before=events[0]
+    await loadEvents()
+    if(page==='reactions'&&!dlg.open&&(before?.id!==events[0]?.id||before?.status!==events[0]?.status))render()
+  },30000)
+  setInterval(async()=>{
+    if(page!=='contacts'||document.hidden||dlg.open)return
+    if(!hasResearch){
+      try{hasResearch=!!(await request('accounts')).research}catch{return}
+      if(hasResearch){await sync();if(!dlg.open&&page==='contacts')render();return}
+    }
+    await refreshResearch()
+    if(!dlg.open&&!$('#leadPanel')?.contains(document.activeElement))updateLeads()
+  },15000)
+  setInterval(drawReadClock,1000)
+  setInterval(pingPanel,15000)
+  window.addEventListener('online',pingPanel)
+  document.addEventListener('visibilitychange',pingPanel)
+  setInterval(refreshDaily,60000)
+  setInterval(()=>{if(upgraded)scanProfessionals().catch(ex=>notify(ex.message))},60000)
+  window.addEventListener('storage',e=>{if(e.key===prospectsKey||e.key===authorsKey||e.key===marketKey)updateProspectPanel()})
+}
+}
+</script></body></html>
