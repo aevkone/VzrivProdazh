@@ -1368,6 +1368,1368 @@
       "title": "Вакансии в Армении",
       "kind": "channel",
       "query": "малый бизнес, Армения, дизайн интерьера, продажи, локальные услуги"
+    },
+    {
+      "name": "a_milyakov",
+      "title": "Миляков",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "agima_agencies",
+      "title": "AI BOOST: Digital agency by AGIMA",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "alexandr_ikigai",
+      "title": "Александр про ИКИГАЙ + Ai 🌀",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "anya_nigiar",
+      "title": "Пустырник не поможет",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "atildikov",
+      "title": "Александр Тильдиков",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "avito_biznes",
+      "title": "Авито для Бизнеса",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "group"
+    },
+    {
+      "name": "balyklov_channel",
+      "title": "Балыкло́в",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "baza_klub",
+      "title": "Бизнес-клуб БАZА Анапа",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "belyandinovm",
+      "title": "Михаил Беляндинов: здоровье и бизнес",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "betternotworse",
+      "title": "Продакты не нужны",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "bezaspera",
+      "title": "Без aspera",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "bezprincipovhr",
+      "title": "Беспринципная HR",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "big_bad_coach",
+      "title": "Жаворонков Кирилл",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "biz_fakt_networking",
+      "title": "Бизнес Факт Москва",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "group"
+    },
+    {
+      "name": "biznes_chat8",
+      "title": "БИЗНЕС ЧАТ | ПРЕДПРИНИМАТЕЛИ",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "group"
+    },
+    {
+      "name": "bk_magnat",
+      "title": "Бизнес-клуб \"Магнат\"",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "group"
+    },
+    {
+      "name": "bla_bla_learning",
+      "title": "Мне ок",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "bom_biznes",
+      "title": "Бизнес Общество Мам",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "bossofyourboss",
+      "title": "Вправо Вверх 📈 Михаил Табунов",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "boykiym",
+      "title": "Бойкий Шухрат",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "bpshkola",
+      "title": "Большая перемена РФ",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "breslavandlozhechkin",
+      "title": "Подкаст «Бреслав и Ложечкин»",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "captains_100",
+      "title": "100CAPTAINS",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "casesonly",
+      "title": "Мандрик, Казаков и роботы",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "changemarketing",
+      "title": "Бабаева, к доске!",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "chat_kovalev",
+      "title": "Бизнес-чат Ковалев",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "group"
+    },
+    {
+      "name": "chelovekdelaclub",
+      "title": "Человек Дела / Гостиная",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "club_quantum",
+      "title": "🔥Бизнес клуб КВАНТУМ Волгоград",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "club38_irk",
+      "title": "Международный «Бизнес клуб 38»",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "clubdirectors",
+      "title": "Клуб Директоров - Новосибирск",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "clubdzenmoscow",
+      "title": "Бизнес-клуб ДЗЭН| DZEN",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "clubfirst_special",
+      "title": "ClubFirst",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "clubkomanda",
+      "title": "Клуб Команда INFO",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "codrosta",
+      "title": "Код роста",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "communities",
+      "title": "РКМ | Комьюнити и селедка",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "cptgrantov",
+      "title": "Капитан Грантов",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "daily10",
+      "title": "Антитренды | ИИ и стартапы | Алексей Черняк",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "dairycoachneurologist",
+      "title": "Нейробиолог Галина Бобрякова",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "dataeconomyru",
+      "title": "Цифровая экономика",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "denissexy",
+      "title": "Denis Sexy IT 🤖",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "digital4pharma",
+      "title": "Фарма в цифре",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "edmarketclubbase",
+      "title": "Нейрохаб Нетологии",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "edmarketclubjob",
+      "title": "EdMarket Club (вакансии)",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "group"
+    },
+    {
+      "name": "edtechclubhouse",
+      "title": "EdTech Club · Clubhouse",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "group"
+    },
+    {
+      "name": "edtechhack",
+      "title": "EdTechHack",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "edtexno",
+      "title": "Эдтехно | образование",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "edtrends",
+      "title": "Тренды образования",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "education_observer",
+      "title": "Дистанционный смотритель",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "educational_lab",
+      "title": "Лаборатория онлайн-обучения",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "edunetflix",
+      "title": "Netflix в сфере образования",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "elearningskills",
+      "title": "Царёва в Курсе",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "etalonclub_channel",
+      "title": "Деловой клуб «Эталон»",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "evolut_club",
+      "title": "ЭВОЛЮТ. Бизнес-сообщество",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "ew_ecom",
+      "title": "EW Club | Лидеры e-com",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "exportnow",
+      "title": "Экспорт и венчур в IT — NOW 🚀",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "fashionpublicrelations",
+      "title": "Связь с общественностью",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "fomichevkirill",
+      "title": "Кирилл Фомичев",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "forbes_education",
+      "title": "Forbes | Образование",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "forbesclubrussia",
+      "title": "Forbes Club Russia",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "freelead",
+      "title": "БИЗНЕС ЧАТ | ПРЕДПРИНИМАТЕЛИ",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "group"
+    },
+    {
+      "name": "friendsbussinesbanyaekb",
+      "title": "Бизнес Баня Екб",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "fullhouse_club",
+      "title": "Full House для тех, кто строит EdTech",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "group"
+    },
+    {
+      "name": "futurelearning",
+      "title": "Замышляев / Future Learning",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "futureskilz",
+      "title": "Future skills for kids",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "gdefinance_golovina",
+      "title": "Где финансы®️|Головина Ольга",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "gedonica",
+      "title": "ГЕДÓНИКА | клуб дизайнеров и архитекторов",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "generativeoptimization",
+      "title": "GEO / AEO / AIO / LEO — продвижение в ИИ",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "group"
+    },
+    {
+      "name": "german_gavrilov",
+      "title": "Герман Гаврилов",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "guerrillamarketing",
+      "title": "Партизанский Маркетинг",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "gurinovich_shares",
+      "title": "Гуринович делится!",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "howtomooc",
+      "title": "Современное курсостроение",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "hqhse",
+      "title": "Выше квартилей",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "hrprosvet",
+      "title": "HRPROSVET",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "hrteamtalk",
+      "title": "ТИМТОК / Сообщество по управлению персоналом",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "hrtechday",
+      "title": "HR-Tech Day - события про HR-Tech🤝",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "htech_plus",
+      "title": "Хайтек+",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "hundredplusclub",
+      "title": "100plus.club",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "hutzp",
+      "title": "ХУЦПА <-> Женя Давыдов",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "ilya_kramnik",
+      "title": "Илья Крамник | Твоя Опора в бизнесе",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "imweek_ru",
+      "title": "IMExpert — эксперты рассказывают об интернет-маркетинге",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "incubatorperm",
+      "title": "Пермский бизнес-инкубатор",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "industrix_creatideas",
+      "title": "INDUSTRIX: месторождение идей",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "inozwords",
+      "title": "From zero to hero | стартап с нуля",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "investmoney128",
+      "title": "Клуб «Деньги» | Анонсы",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "itakblet",
+      "title": "Итак, это Панов",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "ive_from_0_to_1",
+      "title": "From 0 to 1 again. Go Global",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "jobdelivery",
+      "title": "Вакансии в образовании · LessonDelivery",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "group"
+    },
+    {
+      "name": "kaktomogu",
+      "title": "Учусь как умею",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "karikontent",
+      "title": "ауСДВГ карьера от arushtova²",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "karpovaventures",
+      "title": "Karpova.Ventures",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "kgrbnv",
+      "title": "[Гурбанов] Кирилл говорил",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "kimtatyana2024",
+      "title": "Татьяна Ким",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "kirill_uchit",
+      "title": "Здравствуйте, Кирилл Александрович",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "kmp_club",
+      "title": "Клуб молодых промышленников",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "knorl",
+      "title": "Комитет Наставничества",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "konev_marketing_blog",
+      "title": "Маркетолог Юрий Конев | Digital стратег",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "korolyukalexey",
+      "title": "Алексей Королюк",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "korovinteam",
+      "title": "Коровин I Прогулки с ментором",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "kubaclub_krd",
+      "title": "КубА Клуб Channel",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "kutergin_on_fire",
+      "title": "Кутергин в огне 🔥",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "ladieswithscramble",
+      "title": "LWS Community | Ladies with scramble",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "leadersclub",
+      "title": "Leaders Talk",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "level_up_nsk",
+      "title": "🔵Level UP - мужской клуб предпринимателей",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "linklawyers",
+      "title": "Линк (Link community)",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "littleproduct",
+      "title": "Немного продакт",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "lxnotes",
+      "title": "LX notes // Образование как продукт",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "marcom_media",
+      "title": "МАРКОМ Медиа",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "marketingby3",
+      "title": "Маркетинг на троих 🎲",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "marketlead_me",
+      "title": "Вероника и AI-маркетологи",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "marketologiyuga",
+      "title": "Маркетологи Юга",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "group"
+    },
+    {
+      "name": "matskevich",
+      "title": "Matskevich - brains, love and robots",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "max_ed",
+      "title": "Михаил Мягков | Образование и технологии",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "metathentic",
+      "title": "Друзья клуба METATHENTIC",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "metod_krug",
+      "title": "Методический кружок",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "group"
+    },
+    {
+      "name": "metodlikbez",
+      "title": "Методология, котики и рок-н-ролл",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "micro_learning_rf",
+      "title": "Skill Cup | микрообучение",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "minsvet",
+      "title": "Минпросвет",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "mkulife",
+      "title": "Матвей Кукуй, бложик",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "modaidetpro",
+      "title": "MODAIDET",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "molyanov_blog",
+      "title": "Молянов",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "mosinpres",
+      "title": "Keyd PR | Мосинпресс | Публикации в СМИ",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "mospolytech",
+      "title": "Московский Политех",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "mspiridonov",
+      "title": "Максим Спиридонов",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "mtokovinin",
+      "title": "Mikhail Tokovinin",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "naiznankuo",
+      "title": "Соколова наизнанку",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "naturalbusinessz",
+      "title": "Естественный Безос с Олегом Жумахановым",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "networkpride",
+      "title": "Бизнес-клуб PRIDE",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "newmethodologist",
+      "title": "Сообщество Методистов",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "group"
+    },
+    {
+      "name": "nikolaevsales",
+      "title": "Вдумчиво о продажах",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "noodome",
+      "title": "Noôdome",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "npsonline",
+      "title": "Digital Learning (чат)",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "group"
+    },
+    {
+      "name": "obuchenie_pro",
+      "title": "Обучение ПРО",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "onlineshkoly",
+      "title": "Онлайн школы. Чат",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "group"
+    },
+    {
+      "name": "onpeak",
+      "title": "\"Oh My Digital\" - бизнес, маркетинг, IT",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "onpeak_chat",
+      "title": "«На вершину» - сообщество предпринимателей: бизнес, маркетинг, нетворкинг",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "group"
+    },
+    {
+      "name": "opim_business",
+      "title": "Бизнес-клуб «Орбита»",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "oratorfamily",
+      "title": "Хроники Оратора",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "over_river",
+      "title": "Over river - про стартапы, метрики, финансы",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "pasha_harvard",
+      "title": "Поступаем в США #пашагарвард",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "personalbrandforcareer",
+      "title": "Переход наличности • Надежда Кобина",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "photosformp_chat",
+      "title": "ЧАТ для селлеров на маркетплейсах",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "group"
+    },
+    {
+      "name": "pisarevich",
+      "title": "Ночной Писаревский",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "potok_ads",
+      "title": "Павликов опять что-то написал",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "potok_gitelman",
+      "title": "Павел Гительман",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "pr_profi39",
+      "title": "«Профи» деловое сообщество",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "pr_russiafb",
+      "title": "PR_Russia",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "practicum_experts",
+      "title": "+1 в команду Яндекс Практикума",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "pressfeed",
+      "title": "Pressfeed",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "probyz",
+      "title": "Сергей Мартюшев - про рост и технологии",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "productradar_official",
+      "title": "Product Radar — лучшие стартапы России",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "productsandstartups",
+      "title": "EDU",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "prolearning",
+      "title": "Живое обучение",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "promentoring",
+      "title": "Менторы для бизнеса | Клуб менторов",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "provotorov_daily",
+      "title": "Дима Провоторов",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "prowomencommunity",
+      "title": "Сообщество PRO Женщин",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "raex_ed",
+      "title": "RAEX Образование",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "rbc_trends",
+      "title": "РБК Тренды",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "reactorclub",
+      "title": "REACTOR CLUB",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "rfoundersgoglobal",
+      "title": "R-Founders Go Global Channel",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "rmandrik",
+      "title": "Роман Мандрик | утро в душе",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "romarketing",
+      "title": "Роман Тарасенко",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "rudolf_chat",
+      "title": "🔝 Бизнес как система",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "group"
+    },
+    {
+      "name": "savchenko_danila",
+      "title": "Красавченко",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "savyuk_mentor",
+      "title": "Виктор Савюк. Бизнес на миллиард",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "schoolofeducation",
+      "title": "School of Education",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "second_chancer",
+      "title": "Вторые шансы",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "shakeyourhands",
+      "title": "В одно рукопожатие 🤝🏼",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "shmit16",
+      "title": "Шмит16",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "skillbox_media_education",
+      "title": "Образование 4.0",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "skillboxmedia_edtech",
+      "title": "EdTech по полочкам",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "skillfactory",
+      "title": "IT-школа Skillfactory",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "skolkovo_esg",
+      "title": "СКОЛКОВО про устойчивое развитие",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "skrepka_club",
+      "title": "Скрепка бизнес-клуб",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "skyprouniversity",
+      "title": "Skypro: любимая работа начинается здесь",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "smetnev_rocknroll",
+      "title": "Сметнёв, uForce и рок-н-ролл",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "smmruschats",
+      "title": "Чат Русского Маркетинга",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "group"
+    },
+    {
+      "name": "smp37",
+      "title": "Сообщество молодых предпринимателей",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "group"
+    },
+    {
+      "name": "solokumi",
+      "title": "Kumar & Solo",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "sonyaaboutcam",
+      "title": "over the river cam",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "spbfounders",
+      "title": "SPB Founders, те самые",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "spbhse",
+      "title": "Питерская Вышка",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "sportivnye_predprinimateli",
+      "title": "СПОРТИВНЫЕ✖️ПРЕДПРИНИМАТЕЛИ",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "group"
+    },
+    {
+      "name": "sprosiprobiznes",
+      "title": "Спроси про бизнес",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "group"
+    },
+    {
+      "name": "srediludey",
+      "title": "Среди людей",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "startech_networking",
+      "title": "Startech Сообщество",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "group"
+    },
+    {
+      "name": "startupleadership",
+      "title": "Startup Leadership Program (SLP) | Russia",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "startupoftheday",
+      "title": "Стартап дня. Александр Горный.",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "stayhungry_kalaev",
+      "title": "Stay hungry | Дмитрий Калаев",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "sthhb",
+      "title": "South HUB",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "supbiz",
+      "title": "Мобильные аппки, ИИ, стартапы",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "group"
+    },
+    {
+      "name": "supervisionpm",
+      "title": "Артём Бородин | Бизнес, психология, стартапы",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "tgmarketing",
+      "title": "Телеграм Маркетинг",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "thedigitalclubchannel",
+      "title": "Digital Club Channel",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "theedinorogblog",
+      "title": "The Edinorog 🦄",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "tolk_tolk",
+      "title": "Толкователь",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "toolboxformethodist",
+      "title": "Карьера глазами методиста и продакта",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "torbosovlife",
+      "title": "Oleg Torbosov",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "trends_education",
+      "title": "Дело в тебе",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "trueresearch",
+      "title": "Русский research",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "tutorinmoscow",
+      "title": "Bulanov_Daily",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "ugrubezh",
+      "title": "Южный Рубеж",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "un_community",
+      "title": "UN Community | Lifestyle & Бизнес сообщество",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "upscale_club",
+      "title": "UpScale",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "vakasamara",
+      "title": "Валерия Касамара",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "valentinmkl",
+      "title": "Валентин Микляев",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "varya_daily",
+      "title": "Канал Вари Веденеевой",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "vas3k_club",
+      "title": "Вастрик.Клуб",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "vcglobal",
+      "title": "vision club",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "vcnews",
+      "title": "vc.ru",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "viva_la_vika",
+      "title": "V I V A L A V I K A",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "vozmozhnosty_club",
+      "title": "Деловой клуб ВозМОЖНОсти",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "vpofsales",
+      "title": "VP of sales",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "vseprobeauty",
+      "title": "Все про Бьюти-бизнес",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "group"
+    },
+    {
+      "name": "vseshoko",
+      "title": "Всевидящее Шоко",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "vsevolodustinovchannel",
+      "title": "Всеволод Устинов (канал): стартапы, ai, 4dev, пост-ирония",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "weekendinvest",
+      "title": "Инвестор за выходные",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "worldabroad",
+      "title": "WorldAbroad — стипендии и обучение за границей",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "worldofevent",
+      "title": "Событийная индустрия",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "x10_movement",
+      "title": "X10 Движение",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "ya_gromov",
+      "title": "Громов о контексте",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "yumaks",
+      "title": "Телеграмма от Максима Юрина",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "yuryprovkin",
+      "title": "Юрий Провкин | По делу",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "zachtomitebeplatim",
+      "title": "Татьяна Дорохова | Нетворкинг для грустных",
+      "query": "предприниматели, нетворкинг, малый бизнес",
+      "kind": "channel"
+    },
+    {
+      "name": "zamesin",
+      "title": "Ваня Замесин",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "zamesin_flow",
+      "title": "Поток Замесина",
+      "query": "маркетинг, продвижение, агентства",
+      "kind": "channel"
+    },
+    {
+      "name": "zapyataya37",
+      "title": "Ъудни учителя",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
+    },
+    {
+      "name": "zarapereval",
+      "title": "Перевал с Зарой | бизнес и путешествия",
+      "query": "онлайн-школы, эксперты, продюсеры",
+      "kind": "channel"
     }
   ]
 }
