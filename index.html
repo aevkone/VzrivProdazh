@@ -943,7 +943,9 @@ function importEvidence(raw){
     if((!signals.length&&!['Тема','Автор'].includes(kind))||state.dismissed.includes(key)||name&&(handles.includes(name)||name===channel||name.endsWith('bot')||cfg.dismissed?.includes(name))){counts.skipped++;continue}
     const old=index.get(key)
     if(old&&old.body===body&&old.name===name&&old.kind===kind&&old.title===title){counts.skipped++;continue}
-    index.set(key,{kind,title,name,url,body,at:old?.at||day(),first:old&&old.name===name?(old.first||0):timeNow()})
+    const dateMatch=/^(\d{2})\.(\d{2})\.(\d{4})[.\s]/.exec(body)
+    const published=dateMatch&&['Запрос','Вакансия'].includes(kind)?Date.parse(dateMatch[3]+'-'+dateMatch[2]+'-'+dateMatch[1]+'T00:00:00+03:00')/1000:0
+    index.set(key,{kind,title,name,url,body,...(published?{published}:{}),at:old?.at||day(),first:old&&old.name===name?(old.first||0):timeNow()})
     counts.added++
   }
   state.records=[...index.values()]
@@ -951,12 +953,34 @@ function importEvidence(raw){
   return counts
 }
 function showEvidenceForm(){
-  modal('Открытые публикации',`<label>Сведения из источников, по одной строке<textarea name="evidence" required rows="7" placeholder="Чат | Студия | - | https://t.me/example/15 | Ищем монтажёра для Reels"></textarea></label>
+  modal('Открытые публикации',`<div class="flex"><label>Открыть файл публикаций<input id="evidenceFile" type="file" accept=".txt,text/plain"></label><button type="button" id="loadArchive">Загрузить 20 заявок и 12 тем от 21.12.2026</button></div><small id="archiveInfo">Загрузка заполняет поле для проверки. Строки сохранятся после нажатия «Разобрать публикации».</small><label>Сведения из источников, по одной строке<textarea name="evidence" required rows="7" placeholder="Чат | Студия | - | https://t.me/example/15 | Ищем монтажёра для Reels"></textarea></label>
     <p>Типы · ${publicKinds.join(', ')}. Для типа «Автор» нужна подтверждённая связь с профилем. Для «Тема» поставьте прочерк вместо профиля. Укажите автора или проект, публичный деловой @профиль или прочерк, ссылку и суть сообщения. Не добавляйте личную переписку и телефоны.</p>`,'Разобрать публикации',async d=>{
     const n=importEvidence(d.evidence)
     dlg.close();updateProspectPanel()
     notify('Добавлено или обновлено · '+n.added+' · пропущено '+n.skipped+' · закрыто '+n.closed)
   })
+  const field=$('#form textarea[name=evidence]'),note=$('#archiveInfo')
+  async function fill(read,archive=false){
+    try{
+      const payload=await read()
+      if(!field.isConnected)return
+      const rows=payload.split(/\r?\n/).filter(r=>r.trim())
+      if(!rows.length||rows.some(l=>l.split('|').length!==5))throw Error('Проверьте файл. Нужны пять полей в каждой строке.')
+      const seen=new Set(field.value.split(/\r?\n/).map(x=>x.trim()))
+      field.value=[field.value.trim(),...rows.filter(x=>!seen.has(x.trim()))].filter(Boolean).join('\n')
+      note.textContent='Строк для проверки · '+field.value.split('\n').length+(archive?'. Проверьте актуальность по первоисточникам.':'')
+    }catch(e){note.textContent=e.message}
+  }
+  $('#evidenceFile').onchange=e=>{
+    const f=e.target.files?.[0]
+    if(f&&f.size<2000000)fill(()=>f.text())
+    else if(f)note.textContent='Файл больше 2 МБ.'
+  }
+  $('#loadArchive').onclick=()=>fill(async()=>{
+    const r=await fetch('./research/2026-12-21.txt',{credentials:'omit'})
+    if(!r.ok)throw Error('Архив не загрузился. Повторите попытку.')
+    return r.text()
+  },true)
 }
 function marketCards(){
   const groups=new Map()
