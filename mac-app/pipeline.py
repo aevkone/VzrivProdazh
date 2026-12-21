@@ -40,6 +40,13 @@ def explicit(text,source):
     names={n for n in CONTACT.findall(normal(text)) if n!=source and not n.endswith('bot')}
     return names.pop() if len(names)==1 else ''
 
+# Telegram limits username lookups (contacts.ResolveUsername) much harder than reads by id.
+NEW_PER_DAY=80
+MISSING_TTL=7*86400
+
+class NoBudget(Exception):
+    pass
+
 class ReadPolicy:
     """One saved macOS session. Only read operations may resume automatically."""
     def __init__(self,cat):
@@ -104,11 +111,52 @@ class Pipeline:
         CREATE TABLE IF NOT EXISTS research_posts(url TEXT PRIMARY KEY, source TEXT, title TEXT,
           handle TEXT, kind TEXT, reason TEXT, first INTEGER, published INTEGER);
         CREATE TABLE IF NOT EXISTS research_topics(url TEXT, topic TEXT, published INTEGER, PRIMARY KEY(url,topic));
+        CREATE TABLE IF NOT EXISTS research_peers(name TEXT PRIMARY KEY, id INTEGER, hash INTEGER, checked INTEGER);
         """)
         self.status='Ожидает проверки'
         self.policy=ReadPolicy(discovery)
         self.next_at=0
         self.stage='Проверка площадки'
+    def resolves_left(self):
+        day=time.strftime('%Y-%m-%d')
+        used=self.policy.data.get('resolves',{})
+        return NEW_PER_DAY-(used.get('n',0) if used.get('day')==day else 0)
+
+    def spend_resolve(self):
+        day=time.strftime('%Y-%m-%d')
+        used=self.policy.data.get('resolves',{})
+        self.policy.save(resolves=dict(day=day,n=(used.get('n',0) if used.get('day')==day else 0)+1))
+
+    async def peer(self,client,name,user=False):
+        """Look up a public username once, then reuse the saved id. Raises ValueError when absent, NoBudget when the daily limit is spent."""
+        row=self.db.execute('SELECT id,hash,checked FROM research_peers WHERE name=?',(name,)).fetchone()
+        if row and row[0]:
+            ref=types.InputPeerUser(row[0],row[1]) if user else types.InputPeerChannel(row[0],row[1])
+            try:
+                entity=await client.get_entity(ref)
+                if username(entity)==name:
+                    return entity
+            except (ValueError,TypeError,errors.ChannelInvalidError,errors.ChannelPrivateError,
+                    errors.PeerIdInvalidError,errors.UserIdInvalidError):
+                pass
+            with self.db:
+                self.db.execute('DELETE FROM research_peers WHERE name=?',(name,))
+        elif row and time.time()-row[2]<MISSING_TTL:
+            raise ValueError('Имя не найдено')
+        if self.resolves_left()<=0:
+            raise NoBudget()
+        self.spend_resolve()
+        try:
+            entity=await client.get_entity('@'+name)
+        except (ValueError,errors.UsernameInvalidError,errors.UsernameNotOccupiedError):
+            with self.db:
+                self.db.execute('INSERT OR REPLACE INTO research_peers VALUES(?,?,?,?)',(name,0,0,int(time.time())))
+            raise ValueError('Имя не найдено')
+        if username(entity)==name and getattr(entity,'access_hash',None) is not None:
+            with self.db:
+                self.db.execute('INSERT OR REPLACE INTO research_peers VALUES(?,?,?,?)',(name,entity.id,entity.access_hash,int(time.time())))
+        return entity
+
     def view(self):
         now=int(time.time())
         count,ok,last=self.db.execute('SELECT count(*),coalesce(sum(ok),0),max(checked) FROM research_checks').fetchone()
@@ -121,7 +169,7 @@ class Pipeline:
     async def inspect(self,client,row,now):
         name=row['name']
         self.stage='Поиск открытой площадки'
-        group=await client.get_entity('@'+name)
+        group=await self.peer(client,name)
         if not isinstance(group,types.Channel) or username(group)!=name or group.restricted or group.fake or group.scam:
             raise ValueError('Недоступная площадка')
         base='https://t.me/'+name
@@ -161,13 +209,15 @@ class Pipeline:
                 try:
                     await asyncio.sleep(2)
                     self.stage='Проверка делового профиля'
-                    user=await client.get_entity('@'+handle)
+                    user=await self.peer(client,handle,user=True)
                     if isinstance(user,types.User) and username(user)==handle and not (user.bot or user.deleted or user.scam or user.fake or user.restricted or user.is_self):
                         resolved[handle]=' '.join(filter(None,[user.first_name,user.last_name]))[:100] or '@'+handle
                     else:
                         resolved[handle]=''
                 except (ValueError,errors.UsernameInvalidError,errors.UsernameNotOccupiedError):
                     resolved[handle]=''
+                except NoBudget:
+                    pass
             if not resolved.get(handle):
                 handle=''
             if kind=='Автор' and handle and not re.search(r'автор(?: канала| блога)?|связь со мной|связаться со мной|моя личка|личка|мой телеграм|пишите мне|мне в личку|написать мне|по работе со мной',normal(body)):
@@ -191,10 +241,12 @@ class Pipeline:
             self.status=g.read_blocked() or g.startup or g.link_status.get(sender) or ('Ожидаю подключения' if sender else 'Выключен')
             return
         now=int(time.time())
+        known='' if self.resolves_left()>0 else ' AND s.name IN (SELECT name FROM research_peers WHERE id!=0)'
         row=self.db.execute("""SELECT s.* FROM sources s LEFT JOIN research_checks c ON c.source=s.name
-            WHERE coalesce(c.checked,0)<? ORDER BY coalesce(c.checked,0),s.rowid LIMIT 1""",(now-7200,)).fetchone()
+            WHERE coalesce(c.checked,0)<?"""+known+""" ORDER BY coalesce(c.checked,0),s.rowid LIMIT 1""",(now-7200,)).fetchone()
         if not row:
-            self.status='Все доступные площадки проверены за последние два часа'
+            self.status=('Новые площадки — завтра: дневной лимит поиска по имени исчерпан' if known else
+                         'Все доступные площадки проверены за последние два часа')
             return
         async with g.lock:
             if sender!=self.cat.get('research') or sender in g.paused or g.read_blocked():
@@ -213,6 +265,9 @@ class Pipeline:
             except (errors.FloodWaitError,errors.PeerFloodError,errors.UnauthorizedError,
                     errors.AuthKeyNotFound,errors.AuthKeyDuplicatedError,errors.ServerError,asyncio.TimeoutError):
                 raise
+            except NoBudget:
+                self.status='Новые площадки — завтра: дневной лимит поиска по имени исчерпан'
+                return
             except (ValueError,errors.RPCError):
                 self.status='Не удалось прочитать @'+row['name']
             with self.db:
