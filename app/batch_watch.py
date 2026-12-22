@@ -68,6 +68,26 @@ def call(tok, action, data=None):
         return json.loads(e.read() or b'{}')
 
 
+MONTH = 30 * 86400
+
+
+def blocked_names():
+    """Кого не добавлять никогда: exclusions.txt и отклонённые кандидаты."""
+    out = set()
+    path = DATA / 'exclusions.txt'
+    if path.exists():
+        for line in path.read_text('utf-8').splitlines():
+            m = NAME.match(line.strip().split(' ')[0].lower()) if line.strip() else None
+            if m:
+                out.add(m.group(1))
+    try:
+        db = sqlite3.connect(f'file:{DB}?mode=ro', uri=True)
+        out.update(r[0] for r in db.execute("SELECT author FROM candidates WHERE status='rejected'"))
+    except sqlite3.Error:
+        pass
+    return out
+
+
 def put(tok, acc, owner, names):
     """Запустить или дополнить расписание списка на все аккаунты, сохранив прогресс."""
     sender = next(h for h in acc['handles'] if h not in acc.get('paused', []))
@@ -120,7 +140,8 @@ def main():
 
     # Один раз: общий список всех контактов + «Предприниматели» из прежнего сторожа.
     if not state.get('all_loaded') and ALL.exists():
-        if put(tok, acc, 'anton', read_names(ALL)):
+        skip = blocked_names()
+        if put(tok, acc, 'anton', [n for n in read_names(ALL) if n not in skip]):
             state['all_loaded'] = int(time.time())
             acc = call(tok, 'accounts')
     if state.get('business') and 'business' not in acc.get('jobs', {}) and not state.get('business_loaded'):
@@ -148,10 +169,28 @@ def main():
         if owner not in OWNERS:
             log(f'{path.name}: имя файла должно начинаться с одного из {OWNERS}')
             continue
-        if put(tok, acc, owner, read_names(path)):
+        skip = blocked_names()
+        current = set(acc.get('jobs', {}).get(owner, {}).get('selected', []))
+        names = [n for n in read_names(path) if n not in skip]
+        fresh = [n for n in names if n not in current]
+        log(f'{path.name}: в файле {len(names)}, новых для списка {owner}: {len(fresh)}')
+        if owner == 'anton':
+            state['last_import'] = int(time.time())
+        if not fresh:
+            (INCOMING / 'done').mkdir(mode=0o700, exist_ok=True)
+            path.rename(INCOMING / 'done' / path.name)
+            continue
+        if put(tok, acc, owner, fresh):
             (INCOMING / 'done').mkdir(mode=0o700, exist_ok=True)
             path.rename(INCOMING / 'done' / path.name)
             acc = call(tok, 'accounts')
+
+    # Раз в месяц — напоминание обновить контакты из личного Telegram.
+    last = state.setdefault('last_import', state.get('all_loaded') or int(time.time()))
+    if time.time() - last > MONTH and time.time() - state.get('reminded', 0) > 86400:
+        log('Прошло больше 30 дней с обновления контактов — пора сделать выгрузку (docs/MONTHLY-CONTACTS.md)')
+        notify('Пора обновить контакты из личного Telegram (раз в месяц).')
+        state['reminded'] = int(time.time())
 
     jobs = acc.get('jobs', {})
     left = {k: v['total'] for k, v in jobs.items()}

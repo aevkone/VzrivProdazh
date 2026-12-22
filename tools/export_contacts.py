@@ -174,6 +174,14 @@ async def main():
         print('Полная таблица для проверки → %s' % f_review.name)
         print('ГОТОВЫЙ СПИСОК для реакций: %d @имён (без скрытых от историй и доп. исключений) → %s'
               % (len(ready), f_ready.name))
+        program = Path(os.environ.get('VZRIV_DATA') or Path.home() / '.tsm-telegram-growth')
+        if (program / 'activity.sqlite3').exists() and input(
+                'Передать список в программу реакций на этом компьютере? [да/нет] ').strip().lower() == 'да':
+            inbox = program / 'incoming'
+            inbox.mkdir(mode=0o700, exist_ok=True)
+            target = inbox / f'anton-{today}.txt'
+            write_txt(target, ready)
+            print('Передано → %s. Сторож добавит только новых людей в течение 30 минут.' % target)
     finally:
         try:
             if await client.is_user_authorized():
