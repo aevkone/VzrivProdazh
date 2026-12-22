@@ -1,0 +1,27 @@
+[Unit]
+Description=Взрыв продаж — статистика только для чтения (числа, без имён)
+After=vzriv-gateway.service
+ConditionPathExists=/opt/vzriv/data/stats.token
+
+[Service]
+Type=exec
+User=vzriv
+Group=vzriv
+WorkingDirectory=/opt/vzriv/app
+Environment=TZ=Europe/Moscow VZRIV_DATA=/opt/vzriv/data PYTHONUNBUFFERED=1
+ExecStart=/opt/vzriv/venv/bin/python -B /opt/vzriv/app/stats.py
+Restart=always
+RestartSec=10s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadOnlyPaths=/opt/vzriv/data
+InaccessiblePaths=-/opt/vzriv/data/sessions -/opt/vzriv/data/telegram.env
+PrivateTmp=yes
+PrivateDevices=yes
+UMask=0077
+LimitCORE=0
+MemoryMax=150M
+
+[Install]
+WantedBy=multi-user.target

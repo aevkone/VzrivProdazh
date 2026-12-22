@@ -353,6 +353,7 @@ class Gateway:
                         managed=self.managed,startup=self.read_blocked() or self.startup,links=dict(self.link_status),lastSeen=dict(self.last_seen),
                         interruptions=dict(self.interruptions),discovery=True,research=True,
                         assigned=self.load(),pace={h:self.pace(h) for h in self.clients},warm=self.warm.view(),
+                        uids={h:uid for h,(uid,_) in self.clients.items()},
                         jobs={k:{'handle':j['handle'],'total':len(j['authors']),
                                  'status':j['status'],'selected':list(j['authors']),'next':int(min(j['authors'].values()))}
                               for k,j in self.jobs.items()})

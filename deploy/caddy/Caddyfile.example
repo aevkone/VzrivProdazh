@@ -1,0 +1,18 @@
+# /etc/caddy/Caddyfile — HTTPS для статистики. Порт 443 занят SSH, поэтому 8443.
+# Сертификат Let's Encrypt выдаётся через порт 80 (должен быть открыт), продлевается сам.
+# <STATS_DOMAIN> — поддомен с записью A на адрес сервера (в репозиторий не записывать адрес).
+{
+	https_port 8443
+}
+
+<STATS_DOMAIN>:8443 {
+	encode gzip
+	reverse_proxy 127.0.0.1:18766
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+	}
+	log {
+		output discard
+	}
+}
