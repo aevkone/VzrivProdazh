@@ -32,6 +32,9 @@ PORT = 18764
 # Порты, через которые открывают панель (на сервере — через SSH-туннель, например 18765).
 PANEL_HOSTS = {'127.0.0.1:%s' % p.strip() for p in
                (os.environ.get('VZRIV_PANEL_PORTS') or str(PORT)).split(',') if p.strip().isdigit()}
+POOL = '*'              # расписание на все подключённые аккаунты
+PACE = 60               # не больше одной проверки человека в минуту на аккаунт
+WARMUP_DAYS = 7         # новый аккаунт первую неделю — в половину скорости
 NET_ERRORS = (OSError, asyncio.TimeoutError, asyncio.IncompleteReadError, errors.ServerError)
 
 
@@ -91,6 +94,44 @@ class Gateway:
             db.execute('CREATE TABLE IF NOT EXISTS jobs(owner TEXT PRIMARY KEY, handle TEXT, fallback TEXT, names TEXT, created INTEGER)')
             db.execute('CREATE TABLE IF NOT EXISTS account_pauses(handle TEXT PRIMARY KEY, reason TEXT, at INTEGER)')
         self.paused.update(r[0] for r in db.execute('SELECT handle FROM account_pauses'))
+        self.next_tick={}
+        with db:
+            db.execute('CREATE TABLE IF NOT EXISTS assignments(author TEXT PRIMARY KEY, handle TEXT NOT NULL, at INTEGER)')
+            db.execute('CREATE TABLE IF NOT EXISTS accounts(handle TEXT PRIMARY KEY, added INTEGER)')
+            if not db.execute('SELECT 1 FROM assignments LIMIT 1').fetchone():
+                # Переход на несколько аккаунтов: всех, кого уже вели, закрепляем за аккаунтом,
+                # который вёл расписание (до этой версии аккаунт был один).
+                top=db.execute("SELECT handle FROM reactions WHERE origin='schedule' GROUP BY handle "
+                               "ORDER BY MAX(ts) DESC LIMIT 1").fetchone()
+                if top:
+                    db.execute('INSERT OR IGNORE INTO assignments SELECT author,?,? FROM identities',(top[0],int(time.time())))
+        self.assign=dict(db.execute('SELECT author,handle FROM assignments'))
+
+    # --- Несколько аккаунтов: человек закреплён за одним аккаунтом навсегда.
+    def register(self,handle):
+        db=self.ledger.db
+        first=db.execute('SELECT MIN(ts) FROM reactions WHERE handle=?',(handle,)).fetchone()[0]
+        with db:
+            db.execute('INSERT OR IGNORE INTO accounts VALUES(?,?)',(handle,first or int(time.time())))
+
+    def pace(self,handle):
+        row=self.ledger.db.execute('SELECT added FROM accounts WHERE handle=?',(handle,)).fetchone()
+        young=row is not None and time.time()-row[0]<WARMUP_DAYS*86400
+        return PACE*2 if young else PACE
+
+    def pool(self,job):
+        return list(self.clients) if job['handle']==POOL else [job['handle']]
+
+    def load(self):
+        counts={}
+        for h in self.assign.values():
+            counts[h]=counts.get(h,0)+1
+        return counts
+
+    def bind(self,author,handle):
+        self.assign[author]=handle
+        with self.ledger.db:
+            self.ledger.db.execute('INSERT OR IGNORE INTO assignments VALUES(?,?,?)',(author,handle,int(time.time())))
 
     # --- Короткая пауза при обрыве связи: расписания сохраняются, аккаунт продолжит сам.
     def hold(self,handle,seconds,reason):
@@ -118,7 +159,11 @@ class Gateway:
         now=time.time()
         restored=[]
         for owner,handle,fallback,names in self.ledger.db.execute('SELECT owner,handle,fallback,names FROM jobs').fetchall():
-            if owner in self.jobs or handle not in self.clients or handle in self.paused or (only and handle!=only):
+            if owner in self.jobs or (only and handle not in (only,POOL)):
+                continue
+            if handle!=POOL and (handle not in self.clients or handle in self.paused):
+                continue
+            if handle==POOL and not self.clients:
                 continue
             active={n for j in self.jobs.values() for n in j['authors']}
             authors={n:max(now,progress.get(n,{}).get('due',0)) for n in json.loads(names)
@@ -217,6 +262,7 @@ class Gateway:
                         recovery=1,policy=self.pipeline.policy.snapshot(),
                         managed=self.managed,startup=self.read_blocked() or self.startup,links=dict(self.link_status),lastSeen=dict(self.last_seen),
                         interruptions=dict(self.interruptions),discovery=True,research=True,
+                        assigned=self.load(),pace={h:self.pace(h) for h in self.clients},
                         jobs={k:{'handle':j['handle'],'total':len(j['authors']),
                                  'status':j['status'],'selected':list(j['authors']),'next':int(min(j['authors'].values()))}
                               for k,j in self.jobs.items()})
@@ -328,7 +374,7 @@ class Gateway:
                     if (owner not in ('anton','valeria','business','expert','specialist','found') or data.get('confirmed') is not True
                         or not isinstance(names,list) or not names or len(names)>10000
                         or any(not isinstance(n,str) or not re.fullmatch(NAME,n)
-                               or n in (CHANNEL,handle) for n in names)
+                               or n==CHANNEL or n in self.clients for n in names)
                         or data.get('fallback') not in (None,*EMOJI)):
                         raise Problem('Сверьте владельца списка, контакты и подтверждение.')
                     if owner in self.jobs:
@@ -342,11 +388,13 @@ class Gateway:
                              if n not in active and progress.get(n,{}).get('visits',0)<VISITS}
                     if not authors:
                         raise Problem('Все выбранные контакты уже в расписании или завершили цикл.')
-                    self.jobs[owner]=dict(handle=handle,authors=authors,
+                    target=POOL if data.get('pool') is True else handle
+                    self.jobs[owner]=dict(handle=target,authors=authors,
                                           fallback=data.get('fallback'),status='Ожидает проверки')
                     self.persist(owner)
-                    log(f'Запущено расписание {owner}: {len(authors)} чел. на @{handle}')
-                    return {'started':True}
+                    log(f'Запущено расписание {owner}: {len(authors)} чел. на '+('все аккаунты' if target==POOL else '@'+target))
+                    other=0 if target==POOL else sum(1 for n in authors if self.assign.get(n,target)!=target)
+                    return {'started':True,'otherAccount':other} if other else {'started':True}
                 if action=='series':
                     author,anchor=parse_story(data.get('url'))
                     person=await self.person(client,author,uid)
@@ -380,6 +428,8 @@ class Gateway:
         if self.discovery.get('sender')==handle:
             self.discovery.put('sender','')
             self.discovery.status='Аккаунт приостановлен'
+        # Расписание конкретного аккаунта снимается; общее (POOL) остаётся — его люди
+        # у этого аккаунта ждут, к другим аккаунтам они не переходят.
         self.jobs={k:j for k,j in self.jobs.items() if j['handle']!=handle}
 
     async def person(self,client,author,uid):
@@ -439,14 +489,31 @@ class Gateway:
                     self.jobs.pop(owner)
                 self.persist(owner)
 
-    async def tick(self):
+    def choose(self,handle,now):
+        load=self.load()
+        choices=[]
+        for job in self.jobs.values():
+            pool=self.pool(job)
+            if handle not in pool:
+                continue
+            # Новых людей берёт наименее загруженный из готовых аккаунтов этого расписания.
+            # Вес учитывает скорость: аккаунт на прогреве получает вдвое меньше новых людей.
+            weight=lambda h:load.get(h,0)*self.pace(h)/PACE
+            ready=[h for h in pool if self.ready(h)]
+            lightest=min((weight(h) for h in ready),default=0)
+            for n,t in job['authors'].items():
+                owner=self.assign.get(n)
+                if t<=now and (owner==handle or (owner is None and weight(handle)<=lightest)):
+                    choices.append((job,n))
+        return random.choice(choices) if choices else (None,None)
+
+    async def tick(self,handle):
         async with self.lock:
             now=time.time()
-            choices=[(j,n) for j in self.jobs.values() if self.ready(j['handle'])
-                     for n,t in j['authors'].items() if t<=now]
-            if not choices: return
-            job,author=random.choice(choices)
-            handle=job['handle']
+            if not self.ready(handle):
+                return
+            job,author=self.choose(handle,now)
+            if job is None: return
             uid,client=self.clients[handle]
             if not client.is_connected():
                 job['authors'][author]=now+60
@@ -461,6 +528,8 @@ class Gateway:
                     self.pause(handle,'Имя или владелец аккаунта изменились')
                     return
                 person=await self.person(client,author,uid)
+                if author not in self.assign:
+                    self.bind(author,handle)
                 try:
                     self.ledger.bind_author(author,person.id)
                 except Problem:
@@ -535,11 +604,14 @@ class Gateway:
 
     async def worker(self):
         while True:
-            await asyncio.sleep(60)
-            try:
-                await asyncio.wait_for(self.tick(),45)
-            except asyncio.TimeoutError:
-                for h in {j['handle'] for j in self.jobs.values()}:
+            await asyncio.sleep(10)
+            handles=[h for h in self.clients if self.ready(h) and self.next_tick.get(h,0)<=time.monotonic()]
+            random.shuffle(handles)
+            for h in handles:
+                self.next_tick[h]=time.monotonic()+self.pace(h)
+                try:
+                    await asyncio.wait_for(self.tick(h),45)
+                except asyncio.TimeoutError:
                     self.hold(h,120,'Telegram не ответил за 45 секунд')
 
     async def apply(self, client, data):
@@ -723,6 +795,8 @@ async def serve(g,server,stop=None):
     loops=[('network',g.maintain_links,()),('research',g.pipeline.loop,(g,))]
     if not g.managed:
         loops.extend([('worker',g.worker,()),('discovery',g.discovery.loop,(g,CHANNEL))])
+    for handle in g.clients:
+        g.register(handle)
     g.restore_jobs()
     tasks=[asyncio.create_task(g.supervise(name,run,*args)) for name,run,args in loops]
     if sys.platform=='darwin' and (g.clients or g.managed):
