@@ -10,7 +10,7 @@ check() {
   echo "$name: ${out:-нет результата}"
   case "$out" in *'ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ'*) ;; *) fail=1 ;; esac
 }
-for t in test_server test_multi test_resolve test_watch test_warm test_monthly test_stats; do check $t "$ROOT/app"; done
+for t in test_server test_multi test_resolve test_watch test_warm test_monthly test_stats test_scan; do check $t "$ROOT/app"; done
 check test_candidates "$ROOT/app" "$ROOT/tools"
 check test_export_groups "$ROOT/tools"
 check test_export_handoff "$ROOT/tools"

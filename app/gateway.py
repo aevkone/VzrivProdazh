@@ -7,7 +7,7 @@ from warm import Warm
 from candidates import Candidates
 import random
 from growth import (Ledger, Problem, VISITS, NAME, EMOJI, active_stories, suggestion, username,
-                    match_contacts, search_public, data_dir)
+                    match_contacts, search_public, data_dir, RECHECK)
 import signal
 import traceback
 import base64
@@ -43,6 +43,9 @@ PEOPLE_PER_DAY = 40      # стартовый суточный лимит пои
 PEOPLE_MIN, PEOPLE_MAX = 20, 150   # гибкий лимит: растёт без ограничений Telegram, падает при ограничении
 PEOPLE_GROW = 1.2        # +20% на следующий день, если вчерашний лимит выбран (>=90%) и Telegram не ограничивал
 PEOPLE_CUT = 0.7         # -30% сразу при ограничении поиска
+SCAN_EVERY = 2*3600     # пакетная проверка: у кого появились новые истории (до 100 человек за запрос)
+SCAN_BATCH = 100
+NO_STORY_WAIT = 6*3600  # без новой истории следующий визит — не раньше; пакетная проверка позовёт раньше
 SUBS_EVERY = 3600        # замер числа подписчиков канала раз в час
 RESOLVE_SPREAD = 12*3600 # суточный лимит растягивается минимум на 12 часов, без серий подряд
 
@@ -115,6 +118,10 @@ class Gateway:
             db.execute('CREATE TABLE IF NOT EXISTS user_peers(author TEXT, owner INTEGER, id INTEGER, hash INTEGER, PRIMARY KEY(author,owner))')
         self.paused.update(r[0] for r in db.execute('SELECT handle FROM account_pauses'))
         self.next_tick={}
+        self.scan_ok={}       # аккаунт → время последней успешной пакетной проверки
+        self.scan_block={}    # аккаунт → до какого времени пакетная проверка отложена
+        self.scan_last={}     # аккаунт → время последней пакетной проверки (в том числе в режиме сверки)
+        self.scan_seen={}     # человек → (последняя история по пакетной проверке, когда)
         with db:
             db.execute('CREATE TABLE IF NOT EXISTS assignments(author TEXT PRIMARY KEY, handle TEXT NOT NULL, at INTEGER)')
             db.execute('CREATE TABLE IF NOT EXISTS accounts(handle TEXT PRIMARY KEY, added INTEGER)')
@@ -225,6 +232,120 @@ class Gateway:
         if n is not None:
             with db:
                 db.execute('INSERT INTO subscriber_counts VALUES(?,?,?)',(int(time.time()),CHANNEL,n))
+
+    # --- Пакетная проверка историй: один запрос на 100 человек вместо визита к каждому.
+    def scan_alive(self,handle):
+        return self.scan_trusted() and time.time()-self.scan_ok.get(handle,0)<SCAN_EVERY*1.5
+
+    # Сверка: пакетной проверке доверяем, только когда визиты подтвердили её данные.
+    def scan_score(self):
+        s=json.loads(self.discovery.get('story_scan_v1') or '{}')
+        return s.get('hit',0),s.get('miss',0)
+
+    def scan_trusted(self):
+        hit,miss=self.scan_score()
+        return hit>=10 and miss<=hit*0.05
+
+    def scan_check(self,pid,has_story):
+        seen=self.scan_seen.get(pid)
+        if not seen or time.time()-seen[1]>SCAN_EVERY or not has_story:
+            return
+        hit,miss=self.scan_score()
+        if seen[0]:
+            hit+=1
+        else:
+            miss+=1
+        self.discovery.put('story_scan_v1',json.dumps(dict(hit=hit,miss=miss)))
+
+    def scan_targets(self,handle,uid,now):
+        """Найденные люди этого аккаунта, которым положен визит (не в перерыве между визитами)."""
+        db=self.ledger.db
+        names={}
+        for job in self.jobs.values():
+            if handle in self.pool(job):
+                for n in job['authors']:
+                    if self.assign.get(n)==handle:
+                        names[n]=job
+        out=[]
+        for author,pid,phash in db.execute('SELECT author,id,hash FROM user_peers WHERE owner=?',(uid,)).fetchall():
+            if author not in names:
+                continue
+            if self.ledger.step(pid)>=VISITS or self.ledger.due(pid)>now+RECHECK:
+                continue
+            out.append((author,pid,phash))
+        return out
+
+    async def scan_stories(self,handle):
+        now=time.time()
+        if (handle not in self.clients or not self.ready(handle) or self.scan_block.get(handle,0)>now
+                or now-self.scan_last.get(handle,0)<SCAN_EVERY):
+            return
+        self.scan_last[handle]=now
+        uid,client=self.clients[handle]
+        targets=self.scan_targets(handle,uid,now)
+        last=dict(self.ledger.db.execute('SELECT peer,MAX(story) FROM reactions GROUP BY peer').fetchall())
+        tops={}
+        for i in range(0,len(targets),SCAN_BATCH):
+            chunk=targets[i:i+SCAN_BATCH]
+            async with self.lock:
+                if not self.ready(handle):
+                    return
+                try:
+                    users=await client(functions.users.GetUsersRequest(
+                        [types.InputUser(pid,phash) for _,pid,phash in chunk]))
+                except (errors.FloodWaitError,errors.PeerFloodError) as exc:
+                    self.scan_block[handle]=time.time()+max(SCAN_EVERY,getattr(exc,'seconds',0) or 0)
+                    log(f'@{handle}: пакетная проверка историй отложена (Telegram просит паузу '
+                        f'{getattr(exc,"seconds","?")} с), визиты идут по-старому')
+                    return
+                except (errors.RPCError,ValueError,TypeError) as exc:
+                    self.scan_block[handle]=time.time()+SCAN_EVERY
+                    log(f'@{handle}: пакетная проверка историй не удалась ({type(exc).__name__}), визиты идут по-старому')
+                    return
+            for u in users:
+                if isinstance(u,types.User):
+                    recent=u.stories_max_id
+                    tops[u.id]=(getattr(recent,'max_id',None) if recent is not None else None) or 0
+            await asyncio.sleep(3)
+        active=sum(1 for v in tops.values() if v)
+        for pid,top in tops.items():
+            self.scan_seen[pid]=(top,time.time())
+        if not self.scan_trusted():
+            hit,miss=self.scan_score()
+            log(f'@{handle}: пакетная проверка (сверка) — {len(targets)} чел., с историями {active}; '
+                f'визиты подтвердили {hit}, расхождений {miss}. Пока визиты идут по-старому.')
+            return
+        # Проверка самой проверки: если Telegram не показал историй ни у кого, а мы недавно
+        # ставили реакции этим людям, — данным не верим и ничего не откладываем.
+        recent_peers={r[0] for r in self.ledger.db.execute(
+            "SELECT DISTINCT peer FROM reactions WHERE status='sent' AND ts>?",(int(now)-12*3600,))}
+        if targets and not active and recent_peers & {pid for _,pid,_ in targets}:
+            self.scan_block[handle]=time.time()+24*3600
+            log(f'@{handle}: пакетная проверка не видит историй ({len(targets)} чел.) — не доверяю, визиты идут по-старому')
+            return
+        now=time.time()
+        fresh=0
+        for author,pid,_ in targets:
+            top=tops.get(pid,0)
+            for job in self.jobs.values():
+                if author not in job['authors']:
+                    continue
+                if top>last.get(pid,0):
+                    job['authors'][author]=min(job['authors'][author],now)
+                    with self.ledger.db:   # снять короткое ожидание «заглянуть через 30 минут», перерыв между визитами не трогать
+                        self.ledger.db.execute('UPDATE schedule SET due=? WHERE peer=? AND due<=?',(int(now),pid,int(now+RECHECK)))
+                    fresh+=1
+                elif job['authors'][author]<now+NO_STORY_WAIT:
+                    job['authors'][author]=now+NO_STORY_WAIT
+        self.scan_ok[handle]=time.time()
+        if targets:
+            log(f'@{handle}: пакетная проверка историй — {len(targets)} чел., с историями {active}, новых для нас {fresh}')
+
+    async def scan_loop(self):
+        while True:
+            for handle in list(self.clients):
+                await self.scan_stories(handle)
+            await asyncio.sleep(60)
 
     async def subscribers_loop(self):
         while True:
@@ -701,6 +822,7 @@ class Gateway:
                     job['status']='@'+author+' · пауза между визитами'
                     return
                 items,_=await active_stories(client,person,self.ledger,self.sent)
+                self.scan_check(person.id,bool(items))
                 if author not in job['authors'] or not any(j is job for j in self.jobs.values()):
                     return
                 items.sort(key=lambda i:i.id,reverse=True)
@@ -731,7 +853,10 @@ class Gateway:
                         return
                     count+=1
                 if not count:
-                    self.update_due(author,self.ledger.wait_for_story(person.id))
+                    due=self.ledger.wait_for_story(person.id)
+                    if self.scan_alive(handle):
+                        due=now+NO_STORY_WAIT   # пакетная проверка позовёт раньше, если история появится
+                    self.update_due(author,due)
                     job['status']=f'@{author} · ждём новую историю · проверить вручную {skipped}'
                     return
                 job['status']=f'@{author} · визит {step} из {VISITS} · отправлено {count} · проверить {skipped}'
@@ -963,7 +1088,7 @@ async def serve(g,server,stop=None):
     loops=[('network',g.maintain_links,()),('research',g.pipeline.loop,(g,))]
     if not g.managed:
         loops.extend([('worker',g.worker,()),('discovery',g.discovery.loop,(g,CHANNEL)),('warm',g.warm.loop,()),
-                      ('subscribers',g.subscribers_loop,())])
+                      ('subscribers',g.subscribers_loop,()),('stories',g.scan_loop,())])
     for handle in g.clients:
         g.register(handle)
     g.restore_jobs()
