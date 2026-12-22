@@ -1315,13 +1315,13 @@ function contactsView(){
   <small>Загруженные списки сохраняются в этом браузере. На одном компьютере у человека единый цикл для всех списков и отправителей. Между компьютерами синхронизации нет.</small>
   </section><section class="card"><div class="h"><h2>Шесть визитов</h2><span class="tag">${locked?'Включены':'Выключены'}</span></div>
   <p>Если истории есть вовремя · дни 1, 2, 4, 9, 14 и 19</p><p class="desc">После первого визита ждём сутки, затем двое суток, затем три раза по пять суток. Если нет новых историй, шаг сохраняется. Повторная проверка встаёт в очередь через 30 минут. Интервал отсчитывается от первой подтверждённой реакции за визит. После шестого цикл завершается.</p>
-  ${locked?`<p class="green">@${esc(job.handle)} · осталось контактов ${job.total}</p><p>${esc(job.status)}</p><p class="desc">Ближайшая проверка · ${job.next<=Date.now()/1000?'в очереди':msk(job.next)+' '+clock(job.next)+' мск'}</p>${btn('stop-job','Остановить расписание','primary')}`:
-  `<p class="desc">На каждую новую открытую историю ставим одну реакцию по подписи. Сложные темы попадут в «Проверить». Фото, видео и речь не распознаются.</p>
+  ${locked?`<p class="green">${job.handle==='*'?'Все аккаунты':'@'+esc(job.handle)} · осталось контактов ${job.total}</p><p>${esc(job.status)}</p><p class="desc">Ближайшая проверка · ${job.next<=Date.now()/1000?'в очереди':msk(job.next)+' '+clock(job.next)+' мск'}</p>${btn('stop-job','Остановить расписание','primary')}`:
+  `<p class="desc">За визит — до двух реакций на самые свежие открытые истории, по подписи. Сложные темы попадут в «Проверить». Фото, видео и речь не распознаются.</p>
   <label>Если нет подписи или тема неясна<select id="fallback">${chips('❤️')}<option value="">Оставить для проверки</option></select></label>
   ${!cycles?'<p class="note">'+restartTip+'</p>':''}
   <button class="primary" data-act="start-job" ${cycles&&senders.length&&selectable?'':'disabled'}>Настроить запуск</button>`}
   ${paused.length?'<p class="note">Приостановлены '+paused.map(h=>'@'+esc(h)).join(', ')+'. Проверьте соединение и ограничения в Telegram.</p>':''}
-  <small>После перезапуска включите расписание заново. Прогресс сохраняется. При ограничении Telegram отправка останавливается.</small>
+  <small>Расписание и прогресс сохраняются и возвращаются после перезапуска. При ограничении Telegram останавливается только этот аккаунт.</small>
   ${btn('refresh-jobs','Обновить статус')}${btn('reactions','История реакций →','link')}</section></div>
   <div id="prospectPanel">${cycles?prospectPanel():''}</div>
   <section class="card space"><div class="h"><h2>Список · ${owners[owner]} · ${list.length}</h2>${!locked&&selectable?btn('pick-all','Выбрать всех')+btn('pick-none','Снять отметки','link'):''}</div>
@@ -1357,10 +1357,14 @@ function startJob(){
   const handle=$('#sender').value,fallback=$('#fallback').value||null,who=owner
   if(!names.length)throw Error('Сначала отметьте контакты в списке ниже.')
   modal('Запустить регулярные реакции?',`<p>Список «${owners[who]}» · отправитель @${esc(handle)} · ${names.length} контактов</p>
-  <div class="scrollNames">${names.map(n=>'@'+esc(n)).join(', ')}</div><p>Одна реакция на каждую подходящую публичную историю. Всего шесть визитов с паузами 1, 2, 5, 5 и 5 суток. Пустые проверки не считаются. Пройденные визиты сохраняются. Если тема неясна · ${fallback||'ручная проверка'}.</p>
+  <div class="scrollNames">${names.map(n=>'@'+esc(n)).join(', ')}</div>
+  ${document.querySelectorAll('#sender option').length>1?'<label class="check"><input type="checkbox" id="pool">На все подключённые аккаунты. Каждый человек закрепляется за одним аккаунтом.</label>':''}
+  <p>До двух реакций на самые свежие подходящие публичные истории за визит. Всего шесть визитов с паузами 1, 2, 5, 5 и 5 суток. Пустые проверки не считаются. Пройденные визиты сохраняются. Если тема неясна · ${fallback||'ручная проверка'}.</p>
   <p class="note">Новые контакты встанут в очередь. Для остальных сохранятся их сроки. Автор увидит профиль отправителя. Нежелательные реакции могут привести к ограничениям Telegram.</p>
   <label class="check"><input type="checkbox" required>Выбранные люди ожидают регулярные реакции. Подтверждаю запуск до завершения цикла.</label>`,'Включить расписание',async()=>{
-    await request('start',{handle,owner:who,names,fallback,confirmed:true})
+    const pool=!!document.getElementById('pool')?.checked
+    const r=await request('start',{handle,owner:who,names,fallback,pool,confirmed:true})
+    if(r&&r.otherAccount)notify(r.otherAccount+' чел. закреплены за другими аккаунтами и в этом списке ждут их.')
     dlg.close();await sync();render();notify('Расписание включено.')
   })
 }

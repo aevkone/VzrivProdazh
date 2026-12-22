@@ -1,23 +1,26 @@
 #!/usr/bin/env python3
-"""Сторож партий реакций.
+"""Сторож программы реакций (раз в 30 минут: LaunchAgent на Mac, systemd-таймер на сервере).
 
-Раз в полчаса (через LaunchAgent) проверяет программу на 127.0.0.1:18764:
-- если аккаунт на паузе или действует ограничение Telegram — ничего не делает;
-- если программа перезапускалась и расписания пропали — запускает их заново;
-- если каждый человек последней партии уже проверен хотя бы раз —
-  добавляет следующую партию из ~/Downloads/reactions-batches в список «expert».
+- Проверяет, что программа отвечает, и сообщает о паузах аккаунтов.
+- Один раз загружает общий список contacts-all.txt (все контакты, на все аккаунты).
+- Подхватывает новые файлы из папки incoming/: имя файла <список>-<что угодно>.txt,
+  например anton-2027-01.txt или valeria-2026-12-22.txt. Люди добавляются в расписание
+  этого списка, прогресс остальных сохраняется. Обработанный файл переезжает в incoming/done/.
+- Ничего не делает, пока аккаунт на паузе или действует ограничение Telegram.
 """
 import json, os, re, sqlite3, subprocess, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
 PORT = 18764
 BASE = f'http://127.0.0.1:{PORT}'
-HANDLE = 'uznaysvoyrod'
 EMOJI = '🔥'
+OWNERS = ('anton', 'valeria', 'business', 'expert', 'specialist')
+NAME = re.compile(r'@?([a-z][a-z0-9_]{3,30}[a-z0-9])$')
 DATA = Path(os.environ.get('VZRIV_DATA') or Path.home() / '.tsm-telegram-growth')
-BATCHES = DATA / 'batches'
 DB = DATA / 'activity.sqlite3'
 STATE = DATA / 'batch-watch.json'
+ALL = DATA / 'contacts-all.txt'
+INCOMING = DATA / 'incoming'
 # На сервере журнал пишет systemd (journalctl -u vzriv-batches), на Mac — файл.
 LOG = None if os.environ.get('VZRIV_DATA') else Path.home() / 'Library' / 'Logs' / 'VzrivProdazh-batches.log'
 
@@ -33,15 +36,17 @@ def log(msg):
 def notify(msg):
     if sys.platform != 'darwin':
         return
-    subprocess.run(['osascript', '-e', f'display notification {json.dumps(msg)} with title "Реакции по партиям"'],
+    subprocess.run(['osascript', '-e', f'display notification {json.dumps(msg)} with title "Реакции"'],
                    capture_output=True)
 
 
-def names(i):
-    p = BATCHES / f'batch-{i:02d}.txt'
-    if not p.exists():
-        return None
-    return [l.strip().lstrip('@') for l in p.read_text().splitlines() if l.strip()]
+def read_names(path):
+    out = []
+    for line in path.read_text('utf-8').splitlines():
+        m = NAME.match(line.strip().lower())
+        if m and m.group(1) not in out:
+            out.append(m.group(1))
+    return out
 
 
 def token():
@@ -61,10 +66,26 @@ def call(tok, action, data=None):
         return json.loads(e.read() or b'{}')
 
 
-def start(tok, owner, people):
-    r = call(tok, 'start', dict(handle=HANDLE, owner=owner, names=people, confirmed=True, fallback=EMOJI))
-    log(f'запуск {owner} ({len(people)} чел.): {r}')
-    return r
+def put(tok, acc, owner, names):
+    """Запустить или дополнить расписание списка на все аккаунты, сохранив прогресс."""
+    sender = next(h for h in acc['handles'] if h not in acc.get('paused', []))
+    current = acc.get('jobs', {}).get(owner, {}).get('selected', [])
+    merged = current + [n for n in names if n not in current]
+    if current:
+        call(tok, 'stop', {'owner': owner})
+    r = call(tok, 'start', dict(handle=sender, owner=owner, names=merged, confirmed=True, fallback=EMOJI, pool=True))
+    if not r.get('started') and current:
+        # не удалось — возвращаем прежний список как был
+        call(tok, 'start', dict(handle=sender, owner=owner, names=current, confirmed=True, fallback=EMOJI, pool=True))
+    log(f'список {owner}: было {len(current)}, добавлено {len(merged) - len(current)} → {r}')
+    return r.get('started')
+
+
+def summary():
+    db = sqlite3.connect(f'file:{DB}?mode=ro', uri=True)
+    since = int(time.time()) - 1800
+    rows = db.execute("SELECT handle, COUNT(*) FROM reactions WHERE status='sent' AND ts>=? GROUP BY handle", (since,)).fetchall()
+    return ', '.join(f'@{h} {n}' for h, n in rows) or 'нет'
 
 
 def main():
@@ -74,58 +95,51 @@ def main():
         acc = call(tok, 'accounts')
     except Exception as e:
         log(f'программа не отвечает: {e}')
-        notify('Программа реакций не отвечает. Проверьте окно Терминала.')
+        notify('Программа реакций не отвечает.')
         return
     if 'handles' not in acc:
         log(f'неожиданный ответ: {acc}')
         return
-    pol = acc.get('policy') or {}
-    if HANDLE not in acc['handles'] or HANDLE in acc.get('paused', []):
-        log('аккаунт не подключён или на паузе — партии не добавляю')
-        notify('Аккаунт на паузе. Новые партии не добавляются.')
-        return
-    if (pol.get('until') or 0) > time.time():
-        log(f"действует ограничение Telegram {pol.get('code')} до "
-            f"{time.strftime('%d.%m %H:%M', time.localtime(pol['until']))} — жду")
+    paused = set(acc.get('paused', []))
+    if paused != set(state.get('paused', [])):
+        if paused:
+            log('НА ПАУЗЕ: ' + ', '.join('@' + h for h in sorted(paused)) + ' — нужен разбор причины')
+            notify('Аккаунт на паузе: ' + ', '.join('@' + h for h in sorted(paused)))
+        state['paused'] = sorted(paused)
+    working = [h for h in acc['handles'] if h not in paused]
+    if not working:
+        log('нет работающих аккаунтов — списки не меняю')
+        STATE.write_text(json.dumps(state))
         return
     jobs = acc.get('jobs', {})
 
-    # Расписания живут в памяти программы: после перезапуска возвращаем их.
-    plan = {'anton': names(0), 'business': state.get('business', []),
-            'expert': sum((names(i) or [] for i in range(1, state.get('last', 1) + 1)), [])}
-    for owner, people in plan.items():
-        if owner not in jobs and people:
-            r = start(tok, owner, people)
-            if r.get('started'):
-                jobs[owner] = {'selected': people}
+    # Один раз: общий список всех контактов + «Предприниматели» из прежнего сторожа.
+    if not state.get('all_loaded') and ALL.exists():
+        if put(tok, acc, 'anton', read_names(ALL)):
+            state['all_loaded'] = int(time.time())
+            acc = call(tok, 'accounts')
+    if state.get('business') and 'business' not in acc.get('jobs', {}) and not state.get('business_loaded'):
+        if put(tok, acc, 'business', state['business']):
+            state['business_loaded'] = int(time.time())
+            acc = call(tok, 'accounts')
 
-    if 'expert' not in jobs:
-        log('список expert не запущен — партии не добавляю')
-        return
-    last = state.get('last', 1)
-    batch = names(last) or []
-    progress = sqlite3.connect(f'file:{DB}?mode=ro', uri=True).execute(
-        'SELECT author FROM identities').fetchall()
-    seen = {r[0] for r in progress}
-    queued = set(jobs.get('expert', {}).get('selected', []))
-    pending = [n for n in batch if n not in seen and n in queued]
-    log(f'партия {last:02d}: проверено {len(batch) - len(pending)} из {len(batch)}')
-    if pending:
-        return
-    nxt = names(last + 1)
-    if nxt is None:
-        log('все партии загружены — новых нет')
-        return
-    everyone = sum((names(i) or [] for i in range(1, last + 2)), [])
-    call(tok, 'stop', {'owner': 'expert'})
-    r = start(tok, 'expert', everyone)
-    if r.get('started'):
-        state['last'] = last + 1
-        STATE.write_text(json.dumps(state))
-        log(f'добавлена партия {last + 1:02d}')
-        notify(f'Добавлена партия {last + 1:02d} (50 человек).')
-    else:
-        log('не удалось перезапустить список expert — повтор через полчаса')
+    # Новые файлы с контактами.
+    INCOMING.mkdir(mode=0o700, exist_ok=True)
+    for path in sorted(INCOMING.glob('*.txt')):
+        owner = path.stem.split('-')[0]
+        if owner not in OWNERS:
+            log(f'{path.name}: имя файла должно начинаться с одного из {OWNERS}')
+            continue
+        if put(tok, acc, owner, read_names(path)):
+            (INCOMING / 'done').mkdir(mode=0o700, exist_ok=True)
+            path.rename(INCOMING / 'done' / path.name)
+            acc = call(tok, 'accounts')
+
+    jobs = acc.get('jobs', {})
+    left = {k: v['total'] for k, v in jobs.items()}
+    log(f'работают: {", ".join("@" + h for h in working)}; в расписаниях: {left}; '
+        f'закреплено: {acc.get("assigned", {})}; реакций за 30 мин: {summary()}')
+    STATE.write_text(json.dumps(state))
 
 
 if __name__ == '__main__':
