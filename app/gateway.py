@@ -3,6 +3,7 @@ import asyncio
 import sqlite3
 from discovery import Discovery
 from pipeline import Pipeline
+from warm import Warm
 import random
 from growth import (Ledger, Problem, VISITS, NAME, EMOJI, active_stories, suggestion, username,
                     match_contacts, search_public, data_dir)
@@ -98,12 +99,14 @@ class Gateway:
         self.managed=False
         self.startup=""
         self.retry_login=asyncio.Event()
+        self.warm=None
         self.held={}
         self.oddities=[]
         db=self.ledger.db
         with db:
             db.execute('CREATE TABLE IF NOT EXISTS jobs(owner TEXT PRIMARY KEY, handle TEXT, fallback TEXT, names TEXT, created INTEGER)')
             db.execute('CREATE TABLE IF NOT EXISTS account_pauses(handle TEXT PRIMARY KEY, reason TEXT, at INTEGER)')
+            db.execute('CREATE TABLE IF NOT EXISTS user_peers(author TEXT, owner INTEGER, id INTEGER, hash INTEGER, PRIMARY KEY(author,owner))')
         self.paused.update(r[0] for r in db.execute('SELECT handle FROM account_pauses'))
         self.next_tick={}
         with db:
@@ -117,6 +120,7 @@ class Gateway:
                 if top:
                     db.execute('INSERT OR IGNORE INTO assignments SELECT author,?,? FROM identities',(top[0],int(time.time())))
         self.assign=dict(db.execute('SELECT author,handle FROM assignments'))
+        self.warm=Warm(self)
         with db:
             db.execute('CREATE TABLE IF NOT EXISTS resolve_budget(uid INTEGER PRIMARY KEY, day TEXT, n INTEGER, blocked INTEGER)')
 
@@ -316,7 +320,7 @@ class Gateway:
                         recovery=1,policy=self.pipeline.policy.snapshot(),
                         managed=self.managed,startup=self.read_blocked() or self.startup,links=dict(self.link_status),lastSeen=dict(self.last_seen),
                         interruptions=dict(self.interruptions),discovery=True,research=True,
-                        assigned=self.load(),pace={h:self.pace(h) for h in self.clients},
+                        assigned=self.load(),pace={h:self.pace(h) for h in self.clients},warm=self.warm.view(),
                         jobs={k:{'handle':j['handle'],'total':len(j['authors']),
                                  'status':j['status'],'selected':list(j['authors']),'next':int(min(j['authors'].values()))}
                               for k,j in self.jobs.items()})
@@ -874,7 +878,7 @@ async def serve(g,server,stop=None):
     thread.start()
     loops=[('network',g.maintain_links,()),('research',g.pipeline.loop,(g,))]
     if not g.managed:
-        loops.extend([('worker',g.worker,()),('discovery',g.discovery.loop,(g,CHANNEL))])
+        loops.extend([('worker',g.worker,()),('discovery',g.discovery.loop,(g,CHANNEL)),('warm',g.warm.loop,())])
     for handle in g.clients:
         g.register(handle)
     g.restore_jobs()
