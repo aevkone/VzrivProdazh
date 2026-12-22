@@ -1,4 +1,4 @@
-"""Статистика для просмотра с любого устройства. Только чтение и только числа — без имён людей.
+"""Статистика для просмотра с любого устройства. Только чтение: управление программой отсюда невозможно.
 
 Работает рядом с gateway.py: живое состояние аккаунтов берёт из локальной панели (127.0.0.1:18764),
 остальное — из базы в режиме только чтения. Слушает 127.0.0.1:18766; наружу — через Caddy (HTTPS).
@@ -22,6 +22,8 @@ PANEL = 'http://127.0.0.1:18764'
 PORT = int(os.environ.get('VZRIV_STATS_PORT') or 18766)
 ORIGIN = 'https://aevkone.github.io'
 DAYS = 30
+RECENT = 300      # последних реакций в журнале
+CHANNEL = 'kontentkotoriiprodaet'
 LIVE_TTL = 10      # живое состояние программы — не чаще раза в 10 секунд
 START_CAP = 40     # как PEOPLE_PER_DAY в gateway.py, если лимит ещё не записан
 
@@ -56,8 +58,7 @@ def live():
 
 
 def scrub(text):
-    """Тексты состояния программы могут содержать @имя человека — наружу только без имён."""
-    return re.sub(r'@[A-Za-z0-9_]{3,}', 'человек', str(text or ''))
+    return str(text or '')
 
 
 def table(db, name):
@@ -143,6 +144,34 @@ def collect():
                 daily.append(dict(day=time.strftime('%Y-%m-%d', time.localtime(start)),
                                   reactions=sent, people=people, newPeople=new))
 
+        recent = [dict(ts=ts, handle=h, person=a, emoji=e or '', status=s or '', origin=o or '')
+                  for ts, h, a, e, s, o in q('SELECT ts, handle, author, emoji, status, origin FROM reactions '
+                                             'ORDER BY ts DESC LIMIT ?', RECENT)]
+        people_today = [dict(person=a, handle=h, reactions=n, last=last)
+                        for a, h, n, last in q("SELECT author, handle, COUNT(*), MAX(ts) FROM reactions "
+                                               "WHERE status='sent' AND ts>=? GROUP BY author, handle "
+                                               "ORDER BY MAX(ts) DESC", today)]
+        subs = None
+        if table(db, 'subscriber_counts'):
+            rows = q('SELECT ts, total FROM subscriber_counts WHERE channel=? ORDER BY ts', CHANNEL)
+            if rows:
+                def at(ago):
+                    best = None
+                    for ts, n in rows:
+                        if ts <= now - ago:
+                            best = n
+                    return best
+                by_day = {}
+                for ts, n in rows:
+                    by_day[time.strftime('%Y-%m-%d', time.localtime(ts))] = n
+                cur_ts, cur = rows[-1]
+                d1, d7 = at(86400), at(7 * 86400)
+                subs = dict(channel=CHANNEL, total=cur, at=cur_ts,
+                            change24h=None if d1 is None else cur - d1,
+                            change7d=None if d7 is None else cur - d7,
+                            first=dict(ts=rows[0][0], total=rows[0][1]),
+                            daily=[dict(day=d, total=n) for d, n in sorted(by_day.items())][-DAYS:],
+                            hourly=[dict(ts=ts, total=n) for ts, n in rows if ts >= now - 48 * 3600])
         all_sent, all_people = one("SELECT COUNT(*), COUNT(DISTINCT peer) FROM reactions WHERE status='sent'")
         t_sent, t_people = one("SELECT COUNT(*), COUNT(DISTINCT peer) FROM reactions WHERE status='sent' AND ts>=?", today)
         warm = (acc or {}).get('warm') or {}
@@ -158,7 +187,8 @@ def collect():
         )
         return dict(generated=now, program=dict(ok=acc is not None, error=error,
                                                 blocked=scrub((acc or {}).get('startup') or '')),
-                    accounts=accounts, jobs=jobs, totals=totals, daily=daily)
+                    accounts=accounts, jobs=jobs, totals=totals, daily=daily,
+                    subscribers=subs, recent=recent, peopleToday=people_today)
     finally:
         db.close()
 

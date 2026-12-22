@@ -50,6 +50,14 @@ button:hover{background:#36373d}
 .primary{color:#24140b;background:var(--orange);border-color:transparent}
 input{font:inherit;color:inherit;background:#151619;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
 .stack>*+*{margin-top:12px}
+.tabs{display:flex;gap:6px;margin:18px 0 4px;overflow-x:auto}
+.tabs button{background:none;border:1px solid var(--line);color:var(--muted);padding:8px 14px;border-radius:99px;white-space:nowrap}
+.tabs button.on{background:var(--orange);border-color:transparent;color:#24140b}
+a.person{color:#f6f5f2;text-decoration:none;border-bottom:1px dotted #6b6d75}
+a.person:hover{color:var(--orange)}
+.big{font-size:44px;font-weight:700;letter-spacing:-1.5px;line-height:1.1}
+.up{color:var(--green)}.down{color:var(--red)}
+td.wrap{white-space:normal}
 footer{margin-top:36px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 @media (max-width:600px){.wrap{padding:0 14px}h1{font-size:22px}.tile b{font-size:24px}.tiles{grid-template-columns:repeat(2,1fr)}.cards{grid-template-columns:1fr}.status span.long{display:none}}
 </style>
@@ -76,6 +84,11 @@ function ago(ts){
   if(s<86400)return Math.round(s/3600)+' ч назад'
   return Math.round(s/86400)+' дн назад'
 }
+const who=n=>n?'<a class="person" href="https://t.me/'+encodeURIComponent(n)+'" target="_blank" rel="noopener noreferrer">@'+esc(n)+'</a>':'—'
+const STATUS={sent:'поставлена',review:'проверить вручную',error:'ошибка'}
+const ORIGIN={schedule:'по списку',invite:'по приглашению'}
+const delta=n=>n==null?'—':(n>0?'<span class="up">+'+num(n)+'</span>':n<0?'<span class="down">−'+num(-n)+'</span>':'0')
+const stamp=ts=>{const d=new Date(ts*1000),today=new Date();return d.toDateString()===today.toDateString()?clock(ts):d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'})+' '+clock(ts)}
 function until(ts){
   const s=Math.round(ts-Date.now()/1000)
   if(s<=0)return 'сейчас'
@@ -92,7 +105,7 @@ function config(){
   }
   try{return JSON.parse(localStorage.getItem(STORE)||'null')}catch{return null}
 }
-let cfg=config(), data=null, lastOk=0, lastError='', timer=null
+let cfg=config(), data=null, lastOk=0, lastError='', timer=null, tab=localStorage.getItem('vzrivStatsTab')||'summary'
 
 function setStatus(kind,text){
   const el=$('#status'); el.className='status '+kind
@@ -176,7 +189,7 @@ function render(){
         <span>Последняя реакция</span><span>${ago(a.lastReaction)}</span>
         <span>Закреплено людей</span><span>${num(a.assigned)}</span>
         <span>Найдено по @имени</span><span>${num(a.found)}</span>
-        ${a.today.failed?'<span>Не удалось сегодня</span><span>'+num(a.today.failed)+'</span>':''}
+        ${a.today.failed?'<span>Не поставлено сегодня</span><span>'+num(a.today.failed)+'</span>':''}
       </div>
       <div style="margin-top:12px"><small>Поиск новых людей сегодня</small><div class="bar"><i style="width:${pct}%"></i></div><small>${esc(search)}</small></div>
     </article>`
@@ -188,16 +201,46 @@ function render(){
 
   const jobs=d.jobs.map(j=>`<tr><td>${esc(j.name)}</td><td>${j.handle==='*'?'все аккаунты':'@'+esc(j.handle)}</td><td>${num(j.total)}</td><td>${esc(j.status||'')}</td></tr>`).join('')
 
-  main.innerHTML=`
-    ${banners.map(([k,m])=>'<div class="banner '+k+'">'+esc(m)+'</div>').join('')}
-    <h1>Рост охвата</h1><small>Только числа, без имён. Обновляется каждые 15 секунд.</small>
+  const s=d.subscribers
+  const subsTile=s?`<div class="tile"><small>Подписчики канала</small><b class="accent">${num(s.total)}</b><small>за сутки ${delta(s.change24h)}</small></div>`:''
+  const subsMax=s?Math.max(1,...s.daily.map(x=>x.total)):1, subsMin=s?Math.min(...s.daily.map(x=>x.total)):0
+  const subsRows=s?s.daily.slice().reverse().map((x,i,arr)=>{const prev=arr[i+1];return `<tr><td>${esc(dayName(x.day))}</td><td>${num(x.total)}</td><td>${prev?delta(x.total-prev.total):'—'}</td>
+    <td class="barcell"><div class="bar"><i style="width:${Math.max(2,Math.round(100*(x.total-subsMin+1)/(subsMax-subsMin+1)))}%"></i></div></td></tr>`}).join(''):''
+  const subsHtml=s?`<div class="tiles">
+      <div class="tile"><small>Сейчас в @${esc(s.channel)}</small><b class="accent">${num(s.total)}</b><small>замер ${ago(s.at)}</small></div>
+      <div class="tile"><small>За сутки</small><b>${delta(s.change24h)}</b></div>
+      <div class="tile"><small>За неделю</small><b>${delta(s.change7d)}</b></div>
+      <div class="tile"><small>С начала замеров</small><b>${delta(s.total-s.first.total)}</b><small>с ${new Date(s.first.ts*1000).toLocaleDateString('ru-RU')}</small></div></div>
+    <h2>По дням</h2><div class="scroll"><table><thead><tr><th>День</th><th>Подписчиков</th><th>Изменение</th><th></th></tr></thead><tbody>${subsRows}</tbody></table></div>
+    <p class="muted">Замер раз в час. Изменение за сутки и неделю появится, когда наберётся история.</p>`
+    :'<p class="muted">Первый замер подписчиков появится в течение часа после обновления программы, дальше — раз в час.</p>'
+
+  const peopleRows=(d.peopleToday||[]).map(x=>`<tr><td>${who(x.person)}</td><td>@${esc(x.handle)}</td><td>${num(x.reactions)}</td><td>${clock(x.last)}</td></tr>`).join('')
+  const recentRows=(d.recent||[]).map(r=>`<tr><td>${stamp(r.ts)}</td><td>${who(r.person)}</td><td>${esc(r.emoji)}</td><td>${esc(STATUS[r.status]||r.status||'—')}</td><td>@${esc(r.handle)}</td><td>${esc(ORIGIN[r.origin]||r.origin||'')}</td></tr>`).join('')
+
+  const tabs=[['summary','Сводка'],['reactions','Реакции'],['subs','Подписчики']]
+  let body=''
+  if(tab==='reactions')body=`
+    <h2>Кому сегодня поставлены реакции · ${num(peopleRows?d.peopleToday.length:0)}</h2>
+    <div class="scroll"><table><thead><tr><th>Человек</th><th>Аккаунт</th><th>Реакций</th><th>Последняя</th></tr></thead><tbody>${peopleRows||'<tr><td colspan="4" class="muted">Сегодня реакций ещё не было</td></tr>'}</tbody></table></div>
+    <h2>Последние ${num((d.recent||[]).length)} реакций</h2>
+    <div class="scroll"><table><thead><tr><th>Когда</th><th>Человек</th><th></th><th>Итог</th><th>Аккаунт</th><th>Откуда</th></tr></thead><tbody>${recentRows||'<tr><td colspan="6" class="muted">Пока нет</td></tr>'}</tbody></table></div>`
+  else if(tab==='subs')body=`<h2>Подписчики канала</h2>${subsHtml}`
+  else body=`
     <h2>Сводка</h2>
-    <div class="tiles">${tiles.map(([n,v,a])=>`<div class="tile"><small>${n}</small><b class="${a?'accent':''}">${num(v)}</b></div>`).join('')}</div>
-    <h2>Аккаунты</h2><div class="cards">${acc}</div>
+    <div class="tiles">${subsTile}${tiles.map(([n,v,a])=>`<div class="tile"><small>${n}</small><b class="${a?'accent':''}">${num(v)}</b></div>`).join('')}</div>
+    <h2>Рабочие аккаунты</h2><div class="cards">${acc}</div>
     <h2>По дням</h2>
     <div class="scroll"><table><thead><tr><th>День</th><th>Реакций</th><th>Людям</th><th>Новых людей</th><th></th></tr></thead><tbody>${days||'<tr><td colspan="5" class="muted">Пока нет данных</td></tr>'}</tbody></table></div>
-    ${jobs?`<h2>Списки</h2><div class="scroll"><table><thead><tr><th>Список</th><th>Аккаунт</th><th>Людей</th><th>Состояние</th></tr></thead><tbody>${jobs}</tbody></table></div>`:''}
+    ${jobs?`<h2>Списки</h2><div class="scroll"><table><thead><tr><th>Список</th><th>Аккаунт</th><th>Людей</th><th>Состояние</th></tr></thead><tbody>${jobs}</tbody></table></div>`:''}`
+
+  main.innerHTML=`
+    ${banners.map(([k,m])=>'<div class="banner '+k+'">'+esc(m)+'</div>').join('')}
+    <h1>Рост охвата</h1><small>Только просмотр. Обновляется каждые 15 секунд.</small>
+    <nav class="tabs">${tabs.map(([k,n])=>`<button data-tab="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}</nav>
+    ${body}
     <footer><small>Данные сервера на ${new Date(d.generated*1000).toLocaleString('ru-RU')}</small><button id="forget">Выйти на этом устройстве</button></footer>`
+  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;localStorage.setItem('vzrivStatsTab',tab);render();scrollTo(0,0)})
   $('#forget').onclick=()=>{if(confirm('Удалить ключ доступа из этого браузера?')){localStorage.removeItem(STORE);cfg=null;data=null;login()}}
 }
 

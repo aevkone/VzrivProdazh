@@ -1,4 +1,4 @@
-"""Модельная проверка статистики: только числа, без имён людей; ключ доступа; дни и лимиты поиска."""
+"""Модельная проверка статистики: журнал реакций, подписчики, ключ доступа, дни и лимиты поиска."""
 import json, os, sqlite3, sys, tempfile, threading, time, urllib.request, urllib.error
 from pathlib import Path
 
@@ -36,6 +36,9 @@ db.execute("INSERT INTO user_peers VALUES('secret_person',1,10,7)")
 db.execute("INSERT INTO resolve_budget VALUES(1,?,12,0,48,0,?)", (time.strftime('%Y-%m-%d'), now))
 db.execute("INSERT INTO account_pauses VALUES('young_acc','Ограничение для @secret_person',?)", (now,))
 db.execute("INSERT INTO candidates VALUES('cand_person','group','', ?, 'new', NULL)", (now,))
+db.execute('CREATE TABLE subscriber_counts(ts INTEGER, channel TEXT, total INTEGER)')
+db.execute("INSERT INTO subscriber_counts VALUES(?,?,?)", (now - 86400 - 3600, 'kontentkotoriiprodaet', 100))
+db.execute("INSERT INTO subscriber_counts VALUES(?,?,?)", (now - 60, 'kontentkotoriiprodaet', 130))
 db.commit()
 db.close()
 
@@ -48,18 +51,21 @@ stats.live = lambda: (live, '')
 
 d = stats.collect()
 text = json.dumps(d, ensure_ascii=False)
-for name in ('secret_person', 'other_person', 'old_person', 'cand_person'):
-    ok(name not in text, f'имени {name} нет в ответе')
+ok('cand_person' not in text, 'кандидаты на одобрение не раскрываются')
+ok([r['person'] for r in d['recent']][:3] == ['secret_person', 'secret_person', 'other_person'], 'журнал реакций с именами, новые сверху')
+ok({p['person']: p['reactions'] for p in d['peopleToday']} == {'secret_person': 2, 'other_person': 1}, 'кому сегодня ставили реакции')
+s = d['subscribers']
+ok(s['total'] == 130 and s['change24h'] == 30 and s['change7d'] is None and len(s['daily']) == 2, f'подписчики: {s and {k: s[k] for k in ("total", "change24h", "change7d")}}')
 a = {x['handle']: x for x in d['accounts']}
 ok(a['main_acc']['today'] == dict(reactions=3, people=2, failed=1), f"сегодня у аккаунта: {a['main_acc']['today']}")
 ok(a['main_acc']['search']['done'] == 12 and a['main_acc']['search']['cap'] == 48, 'поиск: сделано и лимит')
 ok(a['main_acc']['search']['nextAt'] == now + 12 * 3600 // 48, 'время следующего поиска')
-ok(a['young_acc']['state'] == 'Пауза' and a['young_acc']['warmup'] and 'человек' in a['young_acc']['pauseReason'], 'пауза и прогрев второго аккаунта, без имени')
+ok(a['young_acc']['state'] == 'Пауза' and a['young_acc']['warmup'] and a['young_acc']['pauseReason'], 'пауза и прогрев второго аккаунта')
 ok(a['main_acc']['state'] == 'Работает' and not a['main_acc']['warmup'], 'первый аккаунт работает')
 t = d['totals']
 ok((t['reactionsToday'], t['reactionsAll'], t['inLists'], t['warm'], t['candidatesNew']) == (3, 4, 500, 3, 1), f'итоги: {t}')
 ok(len(d['daily']) == 4 and d['daily'][-1]['reactions'] == 3 and d['daily'][0]['reactions'] == 1, f"по дням: {d['daily']}")
-ok(d['jobs'][0]['status'].startswith('человек') and 'selected' not in d['jobs'][0], 'списки без имён')
+ok('selected' not in d['jobs'][0] and len(text) < 20000, 'полные списки людей не выгружаются')
 
 (TMP / 'stats.token').write_text('right-key')
 server = stats.ThreadingHTTPServer(('127.0.0.1', 18797), stats.Handler)

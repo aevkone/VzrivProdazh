@@ -23,7 +23,7 @@ NAMES = {}
 
 class Fake:
     def __init__(self):
-        self.resolves = 0; self.flood = False; self.missing = set(); self.sent = []
+        self.resolves = 0; self.full = 0; self.flood = False; self.missing = set(); self.sent = []
 
     def is_connected(self): return True
 
@@ -50,6 +50,10 @@ class Fake:
             now = datetime.now(timezone.utc)
             st = [types.StoryItem(id=1, date=now, expire_date=now + timedelta(hours=5), media=types.MessageMediaEmpty(), public=True, caption='')]
             return types.stories.PeerStories(stories=types.PeerStories(peer=types.PeerUser(req.peer.id), stories=st, max_read_id=0), chats=[], users=[])
+        if isinstance(req, functions.channels.GetFullChannelRequest):
+            self.full += 1
+            from types import SimpleNamespace
+            return SimpleNamespace(full_chat=SimpleNamespace(participants_count=1234))
         if isinstance(req, functions.stories.SendReactionRequest):
             self.sent.append(NAMES[req.peer.id])
             return types.Updates(updates=[], users=[], chats=[], date=datetime.now(), seq=0)
@@ -139,6 +143,12 @@ async def main():
     ok(c.resolves == before + 1 and '2' in json.loads(g.discovery.get('channel_peers')), 'для нового аккаунта — один поиск и сохранение')
     await g.channel(c, 2)
     ok(c.resolves == before + 1, 'повторно для нового аккаунта поиска нет')
+
+    # подписчики: замер записывается, повторный в течение часа не делается
+    await g.measure_subscribers()
+    await g.measure_subscribers()
+    rows = [tuple(r) for r in g.ledger.db.execute('SELECT channel, total FROM subscriber_counts')]
+    ok(rows == [(gw.CHANNEL, 1234)] and c.full == 1, f'замер подписчиков раз в час: {rows}, запросов {c.full}')
 
 
 asyncio.run(main())

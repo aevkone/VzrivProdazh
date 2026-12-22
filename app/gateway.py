@@ -43,6 +43,7 @@ PEOPLE_PER_DAY = 40      # стартовый суточный лимит пои
 PEOPLE_MIN, PEOPLE_MAX = 20, 150   # гибкий лимит: растёт без ограничений Telegram, падает при ограничении
 PEOPLE_GROW = 1.2        # +20% на следующий день, если вчерашний лимит выбран (>=90%) и Telegram не ограничивал
 PEOPLE_CUT = 0.7         # -30% сразу при ограничении поиска
+SUBS_EVERY = 3600        # замер числа подписчиков канала раз в час
 RESOLVE_SPREAD = 12*3600 # суточный лимит растягивается минимум на 12 часов, без серий подряд
 
 
@@ -196,6 +197,39 @@ class Gateway:
             saved[str(uid)]=[target.id,target.access_hash]
             self.discovery.put('channel_peers',json.dumps(saved))
         return target
+
+    # --- Подписчики канала: замер раз в час, история в subscriber_counts.
+    async def measure_subscribers(self):
+        db=self.ledger.db
+        with db:
+            db.execute('CREATE TABLE IF NOT EXISTS subscriber_counts(ts INTEGER, channel TEXT, total INTEGER)')
+        last=db.execute('SELECT MAX(ts) FROM subscriber_counts WHERE channel=?',(CHANNEL,)).fetchone()[0] or 0
+        if time.time()-last<SUBS_EVERY-60 or self.read_blocked():
+            return
+        ready=[h for h in self.clients if h not in self.paused]
+        if not ready:
+            return
+        async with self.lock:
+            handle=ready[0]
+            if handle not in self.clients or handle in self.paused:
+                return
+            uid,client=self.clients[handle]
+            try:
+                full=await client(functions.channels.GetFullChannelRequest(await self.channel(client,uid)))
+            except (errors.FloodWaitError,errors.PeerFloodError) as exc:
+                log(f'Замер подписчиков отложен: Telegram просит паузу {getattr(exc,"seconds","?")} с')
+                return
+            except (errors.RPCError,ValueError,OSError,asyncio.TimeoutError):
+                return
+        n=full.full_chat.participants_count
+        if n is not None:
+            with db:
+                db.execute('INSERT INTO subscriber_counts VALUES(?,?,?)',(int(time.time()),CHANNEL,n))
+
+    async def subscribers_loop(self):
+        while True:
+            await self.measure_subscribers()
+            await asyncio.sleep(300)
 
     # --- Несколько аккаунтов: человек закреплён за одним аккаунтом навсегда.
     def register(self,handle):
@@ -928,7 +962,8 @@ async def serve(g,server,stop=None):
     thread.start()
     loops=[('network',g.maintain_links,()),('research',g.pipeline.loop,(g,))]
     if not g.managed:
-        loops.extend([('worker',g.worker,()),('discovery',g.discovery.loop,(g,CHANNEL)),('warm',g.warm.loop,())])
+        loops.extend([('worker',g.worker,()),('discovery',g.discovery.loop,(g,CHANNEL)),('warm',g.warm.loop,()),
+                      ('subscribers',g.subscribers_loop,())])
     for handle in g.clients:
         g.register(handle)
     g.restore_jobs()
