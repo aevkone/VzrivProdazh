@@ -7,27 +7,32 @@
 - если каждый человек последней партии уже проверен хотя бы раз —
   добавляет следующую партию из ~/Downloads/reactions-batches в список «expert».
 """
-import json, os, re, sqlite3, subprocess, sys, time, urllib.request
+import json, os, re, sqlite3, subprocess, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
 PORT = 18764
 BASE = f'http://127.0.0.1:{PORT}'
 HANDLE = 'uznaysvoyrod'
 EMOJI = '🔥'
-BATCHES = Path.home() / '.tsm-telegram-growth' / 'batches'
-DB = Path.home() / '.tsm-telegram-growth' / 'activity.sqlite3'
-STATE = Path.home() / '.tsm-telegram-growth' / 'batch-watch.json'
-LOG = Path.home() / 'Library' / 'Logs' / 'VzrivProdazh-batches.log'
+DATA = Path(os.environ.get('VZRIV_DATA') or Path.home() / '.tsm-telegram-growth')
+BATCHES = DATA / 'batches'
+DB = DATA / 'activity.sqlite3'
+STATE = DATA / 'batch-watch.json'
+# На сервере журнал пишет systemd (journalctl -u vzriv-batches), на Mac — файл.
+LOG = None if os.environ.get('VZRIV_DATA') else Path.home() / 'Library' / 'Logs' / 'VzrivProdazh-batches.log'
 
 
 def log(msg):
     line = time.strftime('%d.%m %H:%M:%S ') + msg
-    print(line)
-    with open(LOG, 'a') as f:
-        f.write(line + '\n')
+    print(line, flush=True)
+    if LOG:
+        with open(LOG, 'a') as f:
+            f.write(line + '\n')
 
 
 def notify(msg):
+    if sys.platform != 'darwin':
+        return
     subprocess.run(['osascript', '-e', f'display notification {json.dumps(msg)} with title "Реакции по партиям"'],
                    capture_output=True)
 

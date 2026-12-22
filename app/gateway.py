@@ -5,7 +5,9 @@ from discovery import Discovery
 from pipeline import Pipeline
 import random
 from growth import (Ledger, Problem, VISITS, NAME, EMOJI, active_stories, suggestion, username,
-                    match_contacts, search_public)
+                    match_contacts, search_public, data_dir)
+import signal
+import traceback
 import base64
 import binascii
 import getpass
@@ -27,6 +29,16 @@ from telethon.sessions import MemorySession
 CHANNEL = 'kontentkotoriiprodaet'
 PER_VISIT = 2  # не больше двух реакций на самые свежие истории за визит
 PORT = 18764
+# Порты, через которые открывают панель (на сервере — через SSH-туннель, например 18765).
+PANEL_HOSTS = {'127.0.0.1:%s' % p.strip() for p in
+               (os.environ.get('VZRIV_PANEL_PORTS') or str(PORT)).split(',') if p.strip().isdigit()}
+NET_ERRORS = (OSError, asyncio.TimeoutError, asyncio.IncompleteReadError, errors.ServerError)
+
+
+def log(message):
+    print(time.strftime('%d.%m %H:%M:%S ') + message, flush=True)
+
+
 def parse_story(url):
     m = re.fullmatch(r'https://t\.me/('+NAME+r')/s/([1-9][0-9]{0,9})', str(url).lower())
     if not m or int(m[2]) > 2147483647:
@@ -34,9 +46,8 @@ def parse_story(url):
     return m[1], int(m[2])
 
 
-def valid_origin(host, origin, port):
-    local = '127.0.0.1:%s' % port
-    return host == local and origin == 'http://' + local
+def valid_origin(host, origin, port=None):
+    return host in PANEL_HOSTS and origin == 'http://' + host
 
 
 def photo_bytes(value):
@@ -73,6 +84,52 @@ class Gateway:
         self.managed=False
         self.startup=""
         self.retry_login=asyncio.Event()
+        self.held={}
+        self.oddities=[]
+        db=self.ledger.db
+        with db:
+            db.execute('CREATE TABLE IF NOT EXISTS jobs(owner TEXT PRIMARY KEY, handle TEXT, fallback TEXT, names TEXT, created INTEGER)')
+            db.execute('CREATE TABLE IF NOT EXISTS account_pauses(handle TEXT PRIMARY KEY, reason TEXT, at INTEGER)')
+        self.paused.update(r[0] for r in db.execute('SELECT handle FROM account_pauses'))
+
+    # --- Короткая пауза при обрыве связи: расписания сохраняются, аккаунт продолжит сам.
+    def hold(self,handle,seconds,reason):
+        self.held[handle]=time.monotonic()+seconds
+        self.link_status[handle]=reason
+        log(f'@{handle}: {reason} (пауза {seconds} с)')
+
+    def ready(self,handle):
+        return (handle in self.clients and handle not in self.paused
+                and self.held.get(handle,0)<=time.monotonic())
+
+    # --- Расписания хранятся в базе и возвращаются после перезапуска.
+    def persist(self,owner):
+        db=self.ledger.db
+        job=self.jobs.get(owner)
+        with db:
+            if not job or not job['authors']:
+                db.execute('DELETE FROM jobs WHERE owner=?',(owner,))
+            else:
+                db.execute('INSERT OR REPLACE INTO jobs VALUES(?,?,?,?,?)',
+                           (owner,job['handle'],job.get('fallback'),json.dumps(list(job['authors'])),int(time.time())))
+
+    def restore_jobs(self,only=None):
+        progress=self.ledger.progress()
+        now=time.time()
+        restored=[]
+        for owner,handle,fallback,names in self.ledger.db.execute('SELECT owner,handle,fallback,names FROM jobs').fetchall():
+            if owner in self.jobs or handle not in self.clients or handle in self.paused or (only and handle!=only):
+                continue
+            active={n for j in self.jobs.values() for n in j['authors']}
+            authors={n:max(now,progress.get(n,{}).get('due',0)) for n in json.loads(names)
+                     if n not in active and progress.get(n,{}).get('visits',0)<VISITS}
+            if authors:
+                self.jobs[owner]=dict(handle=handle,authors=authors,fallback=fallback,status='Ожидает проверки')
+                restored.append(f'{owner}:{len(authors)}')
+            else:
+                self.persist(owner)
+        if restored:
+            log('Восстановлены расписания: '+', '.join(restored))
 
     def read_blocked(self):
         return self.pipeline.policy.reason() if self.managed else ''
@@ -102,7 +159,7 @@ class Gateway:
                     await asyncio.wait_for(client.connect(),20)
                 me=await asyncio.wait_for(client.get_me(),12)
                 if not me or me.id!=uid or username(me)!=handle:
-                    self.pause(handle)
+                    self.pause(handle,'Имя или владелец аккаунта изменились')
                     self.link_status[handle]='Нужен повторный вход. Проверьте аккаунт.'
                     return
             except (errors.FloodWaitError,errors.PeerFloodError) as exc:
@@ -111,10 +168,10 @@ class Gateway:
                     self.link_status[handle]='Пауза по ограничению Telegram'
                 return
             except (errors.UnauthorizedError,errors.AuthKeyNotFound,errors.AuthKeyDuplicatedError):
-                self.pause(handle)
+                self.pause(handle,'Сеанс недействителен, нужен вход')
                 self.link_status[handle]='Сеанс недействителен. Нужен вход.'
                 return
-            except (OSError,asyncio.TimeoutError,errors.RPCError):
+            except (*NET_ERRORS,errors.RPCError):
                 attempts=min(self.failures.get(handle,0)+1,6)
                 self.failures[handle]=attempts
                 delay=min(300,10*2**(attempts-1))
@@ -127,8 +184,10 @@ class Gateway:
                         pass
                 return
             self.next_probe[handle]=time.monotonic()+90
-            self.failures.pop(handle,None)
-            self.link_status.pop(handle,None)
+            if self.failures.pop(handle,None):
+                log(f'@{handle}: связь восстановлена')
+            if self.held.get(handle,0)<=time.monotonic():
+                self.link_status.pop(handle,None)
             self.last_seen[handle]=int(time.time())
 
     async def maintain_links(self):
@@ -202,7 +261,22 @@ class Gateway:
             return {'stopped':True}
         if action=='stop':
             self.jobs.pop(data.get('owner'),None)
+            with self.ledger.db:
+                self.ledger.db.execute('DELETE FROM jobs WHERE owner=?',(data.get('owner'),))
             return {'stopped':True}
+        if action=='resume':
+            handle=data.get('handle')
+            if data.get('confirmed') is not True or handle not in self.paused:
+                raise Problem('Укажите приостановленный аккаунт и подтвердите.')
+            self.paused.discard(handle)
+            self.held.pop(handle,None)
+            self.link_status.pop(handle,None)
+            self.next_probe.pop(handle,None)
+            with self.ledger.db:
+                self.ledger.db.execute('DELETE FROM account_pauses WHERE handle=?',(handle,))
+            log(f'@{handle}: пауза снята вручную')
+            self.restore_jobs(handle)
+            return {'resumed':True}
         async with self.lock:
             handle = data.get('handle')
             if action=='cycles':
@@ -270,6 +344,8 @@ class Gateway:
                         raise Problem('Все выбранные контакты уже в расписании или завершили цикл.')
                     self.jobs[owner]=dict(handle=handle,authors=authors,
                                           fallback=data.get('fallback'),status='Ожидает проверки')
+                    self.persist(owner)
+                    log(f'Запущено расписание {owner}: {len(authors)} чел. на @{handle}')
                     return {'started':True}
                 if action=='series':
                     author,anchor=parse_story(data.get('url'))
@@ -292,9 +368,13 @@ class Gateway:
                 self.read_limit(handle,exc,'Запрос из панели')
                 raise Problem(self.read_blocked() or 'Профиль приостановлен. Проверьте подключение.')
 
-    def pause(self,handle):
+    def pause(self,handle,reason='Проверьте журнал'):
         self.paused.add(handle)
         self.link_status[handle]='Аккаунт приостановлен. Проверьте журнал.'
+        with self.ledger.db:
+            self.ledger.db.execute('INSERT OR IGNORE INTO account_pauses VALUES(?,?,?)',
+                                   (handle,reason,int(time.time())))
+        log(f'@{handle}: ПАУЗА — {reason}. Расписания сохранены, возобновление — действие resume.')
         if self.discovery.get('research')==handle:
             self.discovery.put('research','')
         if self.discovery.get('sender')==handle:
@@ -357,25 +437,28 @@ class Gateway:
                 job['authors'].pop(author)
                 if not job['authors']:
                     self.jobs.pop(owner)
+                self.persist(owner)
 
     async def tick(self):
         async with self.lock:
             now=time.time()
-            choices=[(j,n) for j in self.jobs.values() for n,t in j['authors'].items() if t<=now]
+            choices=[(j,n) for j in self.jobs.values() if self.ready(j['handle'])
+                     for n,t in j['authors'].items() if t<=now]
             if not choices: return
             job,author=random.choice(choices)
             handle=job['handle']
-            job['authors'][author]=now+6*3600
-            if handle not in self.clients or handle in self.paused:
-                self.pause(handle)
-                return
             uid,client=self.clients[handle]
+            if not client.is_connected():
+                job['authors'][author]=now+60
+                self.hold(handle,60,'Нет связи с Telegram. Переподключаюсь.')
+                return
+            job['authors'][author]=now+6*3600
             step=0
             sending=False
             try:
                 me=await client.get_me()
                 if not me or me.id!=uid or username(me)!=handle:
-                    self.pause(handle)
+                    self.pause(handle,'Имя или владелец аккаунта изменились')
                     return
                 person=await self.person(client,author,uid)
                 try:
@@ -426,20 +509,26 @@ class Gateway:
                     job['status']=f'@{author} · ждём новую историю · проверить вручную {skipped}'
                     return
                 job['status']=f'@{author} · визит {step} из {VISITS} · отправлено {count} · проверить {skipped}'
-            except (errors.FloodWaitError,errors.PeerFloodError):
-                self.pause(handle)
+            except (errors.FloodWaitError,errors.PeerFloodError) as exc:
+                self.pause(handle,f'Ограничение Telegram {type(exc).__name__} {getattr(exc,"seconds","")}'.strip())
             except (ValueError,Problem):
                 job['status']='@'+author+' · проверьте автора или историю'
-            except (OSError,asyncio.TimeoutError,errors.ServerError):
-                if sending:
-                    self.pause(handle)
-                else:
-                    if author in job['authors']:
-                        job['authors'][author]=time.time()+300
-                    job['status']='Нет связи. Проверим через пять минут.'
+            except NET_ERRORS:
+                # Неясная отправка уже записана как 'unknown' и повторно не отправляется,
+                # поэтому достаточно короткой паузы без остановки расписаний.
+                if author in job['authors']:
+                    job['authors'][author]=time.time()+300
+                job['status']='Нет связи. Проверим через пять минут.'
+                self.hold(handle,120,'Обрыв связи'+(' во время отправки' if sending else ''))
             except Exception:
-                # An uncertain send must not trigger another attempt.
-                self.pause(handle)
+                log('Непредвиденная ошибка при визите @'+author+':\n'+traceback.format_exc())
+                if author in job['authors']:
+                    job['authors'][author]=time.time()+1800
+                self.oddities=[t for t in self.oddities if t>time.time()-3600]+[time.time()]
+                if len(self.oddities)>=3:
+                    self.pause(handle,'Три непредвиденные ошибки за час')
+                else:
+                    self.hold(handle,600,'Непредвиденная ошибка. Повтор через 10 минут.')
             finally:
                 if step==VISITS:
                     self.update_due(author,0)
@@ -450,7 +539,8 @@ class Gateway:
             try:
                 await asyncio.wait_for(self.tick(),45)
             except asyncio.TimeoutError:
-                for j in list(self.jobs.values()): self.pause(j['handle'])
+                for h in {j['handle'] for j in self.jobs.values()}:
+                    self.hold(h,120,'Telegram не ответил за 45 секунд')
 
     async def apply(self, client, data):
         name, about = data.get('name'), data.get('text')
@@ -529,7 +619,7 @@ class LocalHandler(BaseHTTPRequestHandler):
         self.wfile.write(body.encode('utf-8'))
 
     def do_GET(self):
-        if self.path != '/' or self.headers.get('Host') != f'127.0.0.1:{PORT}':
+        if self.path != '/' or self.headers.get('Host') not in PANEL_HOSTS:
             return self.reply(404,'{}')
         page = Path(__file__).with_name('index.html').read_text('utf-8')
         self.reply(200,page.replace('__LOCAL_KEY__',self.server.token),'text/html')
@@ -578,16 +668,17 @@ def read_credentials():
 
 def make_client(session,api_id,api_hash):
     return TelegramClient(session,api_id,api_hash,device_model='TSM local pilot',
-                          flood_sleep_threshold=0,request_retries=0,connection_retries=1)
+                          flood_sleep_threshold=0,request_retries=0,connection_retries=5,retry_delay=5,
+                          auto_reconnect=True)
 
-async def login(gateway, api_id, api_hash, fixed_handle=None):
+async def login(gateway, api_id, api_hash, fixed_handle=None, session=None):
     username=fixed_handle or input('Имя специального рабочего аккаунта @').strip().lstrip('@').lower()
     if not re.fullmatch(NAME,username) or username in gateway.clients or username==CHANNEL:
         print('Укажите уникальное имя рабочего пользователя Telegram.')
         return
     if not fixed_handle and input('Подтвердите, что это выделенный рабочий аккаунт без прав на канал (да/нет) ').strip().lower()!='да':
         return
-    client=make_client(MemorySession(),api_id,api_hash)
+    client=make_client(session(username) if session else MemorySession(),api_id,api_hash)
     try:
         phone=getpass.getpass('Номер рабочего аккаунта с кодом страны (скрыт) ')
         await client.connect()
@@ -607,6 +698,8 @@ async def login(gateway, api_id, api_hash, fixed_handle=None):
     finally:
         if username not in gateway.clients:
             await logout(client)
+            if session:
+                session_file(username).unlink(missing_ok=True)
 
 
 async def logout(client):
@@ -630,6 +723,7 @@ async def serve(g,server,stop=None):
     loops=[('network',g.maintain_links,()),('research',g.pipeline.loop,(g,))]
     if not g.managed:
         loops.extend([('worker',g.worker,()),('discovery',g.discovery.loop,(g,CHANNEL))])
+    g.restore_jobs()
     tasks=[asyncio.create_task(g.supervise(name,run,*args)) for name,run,args in loops]
     if sys.platform=='darwin' and (g.clients or g.managed):
         try:
@@ -691,8 +785,147 @@ async def main():
         await asyncio.gather(*(logout(c) for _,c in g.clients.values()))
 
 
+# ---------- Работа на сервере: вход один раз, сеанс в файле, служба без Терминала ----------
+
+def session_file(handle):
+    return data_dir()/'sessions'/(handle+'.session')
+
+
+def file_session(handle):
+    folder=data_dir()/'sessions'
+    folder.mkdir(mode=0o700,parents=True,exist_ok=True)
+    return str(folder/handle)   # Telethon добавит .session
+
+
+def load_env():
+    path=data_dir()/'telegram.env'
+    if not path.exists():
+        return None
+    values=dict(line.split('=',1) for line in path.read_text('utf-8').split() if '=' in line)
+    try:
+        return int(values['API_ID']),values['API_HASH']
+    except (KeyError,ValueError):
+        return None
+
+
+def save_env(api_id,api_hash):
+    path=data_dir()/'telegram.env'
+    path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
+    with os.fdopen(fd,'w') as f:
+        f.write(f'API_ID={api_id}\nAPI_HASH={api_hash}\n')
+
+
+async def cmd_login():
+    """Интерактивный вход рабочего аккаунта. Сеанс сохраняется в файл, выхода в конце нет."""
+    os.umask(0o077)
+    creds=load_env()
+    if creds is None:
+        creds=read_credentials()
+        save_env(*creds)
+        print('Данные приложения сохранены в', data_dir()/'telegram.env')
+    g=Gateway(Ledger.personal())
+    try:
+        await login(g,*creds,session=file_session)
+    except Problem as err:
+        print(err)
+    except errors.ApiIdInvalidError:
+        (data_dir()/'telegram.env').unlink(missing_ok=True)
+        print('Telegram отклонил api_id/api_hash. Запустите login заново и введите их ещё раз.')
+    except (errors.FloodWaitError,errors.PeerFloodError):
+        print('Telegram запросил паузу. Вход остановлен, попробуйте позже.')
+    for handle,(_,client) in g.clients.items():
+        await client.disconnect()
+        os.chmod(session_file(handle),0o600)
+        print(f'Сеанс @{handle} сохранён. Теперь перезапустите службу: systemctl restart vzriv-gateway')
+
+
+async def cmd_logout(handle):
+    creds=load_env()
+    path=session_file(handle)
+    if creds is None or not path.exists():
+        print('Сеанс не найден.')
+        return
+    client=make_client(file_session(handle),*creds)
+    try:
+        await client.connect()
+    except NET_ERRORS:
+        print('Нет связи с Telegram. Сеанс не удалён.')
+        return
+    await logout(client)
+    path.unlink(missing_ok=True)
+    print(f'Выход @{handle} выполнен, сеанс удалён.')
+
+
+async def connect_saved(g,creds):
+    for path in sorted((data_dir()/'sessions').glob('*.session')):
+        handle=path.stem
+        client=make_client(file_session(handle),*creds)
+        for attempt in range(3):
+            try:
+                await asyncio.wait_for(client.connect(),30)
+                if not await client.is_user_authorized():
+                    log(f'@{handle}: сеанс недействителен. Нужен login.')
+                    await client.disconnect()
+                    break
+                me=await client.get_me()
+                if not me or username(me)!=handle:
+                    log(f'@{handle}: имя аккаунта изменилось ({username(me) if me else "?"}). Нужен login.')
+                    await client.disconnect()
+                    break
+                g.clients[handle]=(me.id,client)
+                log(f'Подключён @{handle}')
+                break
+            except NET_ERRORS as exc:
+                log(f'@{handle}: нет связи ({type(exc).__name__}), попытка {attempt+1} из 3')
+                await asyncio.sleep(10*(attempt+1))
+            except (errors.UnauthorizedError,errors.AuthKeyNotFound,errors.AuthKeyDuplicatedError):
+                log(f'@{handle}: сеанс недействителен. Нужен login.')
+                break
+
+
+async def cmd_serve():
+    """Служба: без вопросов в Терминале, без выхода из аккаунтов при остановке."""
+    creds=load_env()
+    g=Gateway(Ledger.personal())
+    if creds:
+        await connect_saved(g,creds)
+    has_sessions=any((data_dir()/'sessions').glob('*.session'))
+    if has_sessions and not g.clients:
+        log('Ни один сохранённый аккаунт не подключился. Служба перезапустится и попробует снова.')
+        sys.exit(1)
+    if not g.clients:
+        log('Нет подключённых аккаунтов. Выполните: gateway.py login')
+    stop=asyncio.Event()
+    loop=asyncio.get_running_loop()
+    for sig in (signal.SIGTERM,signal.SIGINT):
+        loop.add_signal_handler(sig,stop.set)
+    try:
+        with ThreadingHTTPServer(('127.0.0.1',PORT),LocalHandler) as server:
+            log(f'Панель на 127.0.0.1:{PORT}, адреса: {", ".join(sorted(PANEL_HOSTS))}')
+            await serve(g,server,stop)
+    finally:
+        for _,client in g.clients.values():
+            await client.disconnect()
+        log('Служба остановлена. Сеансы сохранены.')
+
+
+def cli():
+    args=sys.argv[1:]
+    if args[:1]==['login']:
+        return asyncio.run(cmd_login())
+    if args[:1]==['logout'] and len(args)==2:
+        return asyncio.run(cmd_logout(args[1].lstrip('@').lower()))
+    if args[:1]==['serve']:
+        return asyncio.run(cmd_serve())
+    if args:
+        print('Команды: login | logout <аккаунт> | serve --headless. Без команды — режим для Mac.')
+        sys.exit(2)
+    asyncio.run(main())
+
+
 if __name__=='__main__':
-    try: asyncio.run(main())
+    try: cli()
     except (KeyboardInterrupt,EOFError): print('\nПанель остановлена.')
     except sqlite3.Error: print('Не удалось открыть журнал реакций. Проверьте доступ к домашней папке.')
     except OSError: print('Не удалось запустить панель. Проверьте, не занято ли локальное подключение.')

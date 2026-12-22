@@ -1,6 +1,7 @@
 """Local reaction ledger and read-only Telegram discovery. No session or media on disk."""
 from datetime import datetime, timezone
 from pathlib import Path
+import os
 import re
 import sqlite3
 import time
@@ -18,6 +19,11 @@ VISITS=len(GAPS)+1
 
 class Problem(Exception):
     pass
+
+
+def data_dir():
+    """Папка данных: VZRIV_DATA на сервере, ~/.tsm-telegram-growth на Mac."""
+    return Path(os.environ.get('VZRIV_DATA') or Path.home()/'.tsm-telegram-growth')
 
 
 class Ledger:
@@ -38,7 +44,7 @@ class Ledger:
 
     @classmethod
     def personal(cls):
-        folder = Path.home()/'.tsm-telegram-growth'
+        folder = data_dir()
         folder.mkdir(mode=0o700,parents=True,exist_ok=True)
         return cls(folder/'activity.sqlite3')
 
