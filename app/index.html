@@ -1295,11 +1295,22 @@ async function scanProfessionals(){
   if(typeof navigator!=='undefined'&&navigator.locks)return navigator.locks.request(prospectsKey,{ifAvailable:true},lock=>lock?run():null)
   return run()
 }
+let cand=null
+function candidatesCard(){
+  if(!local||hosted)return ''
+  if(!cand)return '<section class="card space"><div class="h"><h2>Кандидаты на одобрение</h2></div><p class="desc">Незнакомые люди с площадок и из ваших групп. В расписание попадают только те, кого вы одобрите.</p>'+btn('cand-load','Показать кандидатов','primary')+'</section>'
+  const c=cand.counts||{},items=cand.items||[]
+  return `<section class="card space"><div class="h"><h2>Кандидаты на одобрение · ${items.length}</h2><span class="tag">одобрено ${c.approved||0} · отклонено ${c.rejected||0}</span></div>
+  <p class="desc">Одобренные попадут в список «Из поиска» на все аккаунты. Отклонённые больше не предлагаются.</p>
+  ${items.length?`<div class="flex">${btn('cand-all','Выбрать всех')}${btn('cand-ok','Одобрить отмеченных','primary')}${btn('cand-no','Отклонить отмеченных')}</div>
+  <div class="stack">${items.map(r=>`<label class="check"><input type="checkbox" name="cand" value="${esc(r.name)}">${href('https://t.me/'+encodeURIComponent(r.name),'@'+r.name)}<small>${esc(r.source)} · ${esc(r.detail)}</small></label>`).join('')}</div>`:'<p>Новых кандидатов нет.</p>'}
+  ${btn('cand-load','Обновить список','link')}</section>`
+}
 function contactsView(){
   const job=jobs[owner],locked=!!job,list=namesFor(owner)
   const active=new Set(Object.values(jobs).flatMap(j=>j.selected))
   const senders=handles.filter(available),selectable=list.some(n=>!active.has(n)&&!(visitInfo(n).visits>=6))
-  return `<div id="leadPanel">${leadPanel()}</div><div class="grid equal space"><section class="card"><h2>Списки для расписания</h2>
+  return `${candidatesCard()}<div id="leadPanel">${leadPanel()}</div><div class="grid equal space"><section class="card"><h2>Списки для расписания</h2>
   <div class="flex">${Object.entries(owners).map(([v,n])=>btn('owner-'+v,n+' · '+namesFor(v).length,owner===v?'primary':'')).join('')}</div>
   <label>Рабочий аккаунт<select id="sender" ${locked?'disabled':''}>${options(senders.length?Object.fromEntries(senders.map(h=>[h,'@'+h])):{'':'Без подключения'},job?.handle||draftSender)}</select></label>
   ${owner==='found'?'<p class="desc">Авторы, которым уже ответили на просьбу о лайке. Разовая просьба не включает повторные визиты.</p>':`
@@ -1550,6 +1561,15 @@ document.addEventListener('click',async e=>{
       if(local)history.replaceState(null,'','#'+a)
       await sync();if(page==='reactions'||page==='story')await loadEvents();render();window.scrollTo(0,0)
     }else if(a==='close')dlg.close()
+    else if(a==='cand-load'){cand=await request('candidates');render()}
+    else if(a==='cand-all')document.querySelectorAll('input[name=cand]').forEach(i=>i.checked=true)
+    else if(a==='cand-ok'||a==='cand-no'){
+      const names=[...document.querySelectorAll('input[name=cand]:checked')].map(i=>i.value)
+      if(!names.length)throw Error('Отметьте кандидатов.')
+      const r=await request(a==='cand-ok'?'candidates-approve':'candidates-reject',{names,confirmed:true})
+      cand=await request('candidates');await sync();render()
+      notify(a==='cand-ok'?'Одобрено '+r.decided+', в расписание '+r.scheduled+'.':'Отклонено '+r.decided+'.')
+    }
     else if(a==='add-prior')addPast()
     else if(a==='reload-rx'){await sync();await loadEvents();render()}
     else if(a==='reset-rx'){filters={};limit=50;render()}

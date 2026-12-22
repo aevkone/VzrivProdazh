@@ -6,6 +6,8 @@
 - Подхватывает новые файлы из папки incoming/: имя файла <список>-<что угодно>.txt,
   например anton-2027-01.txt или valeria-2026-12-22.txt. Люди добавляются в расписание
   этого списка, прогресс остальных сохраняется. Обработанный файл переезжает в incoming/done/.
+- Файлы incoming/candidates-*.txt (строки «@имя — откуда») — не в расписание, а в
+  «Кандидаты на одобрение» в панели.
 - Ничего не делает, пока аккаунт на паузе или действует ограничение Telegram.
 """
 import json, os, re, sqlite3, subprocess, sys, time, urllib.error, urllib.request
@@ -82,7 +84,10 @@ def put(tok, acc, owner, names):
 
 
 def summary():
-    db = sqlite3.connect(f'file:{DB}?mode=ro', uri=True)
+    try:
+        db = sqlite3.connect(f'file:{DB}?mode=ro', uri=True)
+    except sqlite3.Error:
+        return 'нет данных'
     since = int(time.time()) - 1800
     rows = db.execute("SELECT handle, COUNT(*) FROM reactions WHERE status='sent' AND ts>=? GROUP BY handle", (since,)).fetchall()
     return ', '.join(f'@{h} {n}' for h, n in rows) or 'нет'
@@ -127,6 +132,19 @@ def main():
     INCOMING.mkdir(mode=0o700, exist_ok=True)
     for path in sorted(INCOMING.glob('*.txt')):
         owner = path.stem.split('-')[0]
+        if owner == 'candidates':
+            items = []
+            for line in path.read_text('utf-8').splitlines():
+                head, _, tail = line.partition('—')
+                m = NAME.match(head.strip().lower())
+                if m:
+                    items.append([m.group(1), tail.strip()])
+            r = call(tok, 'candidates-add', {'items': items, 'source': 'ваши группы'})
+            log(f'{path.name}: строк {len(items)}, новых кандидатов {r}')
+            if 'added' in r:
+                (INCOMING / 'done').mkdir(mode=0o700, exist_ok=True)
+                path.rename(INCOMING / 'done' / path.name)
+            continue
         if owner not in OWNERS:
             log(f'{path.name}: имя файла должно начинаться с одного из {OWNERS}')
             continue

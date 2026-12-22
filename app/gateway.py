@@ -4,6 +4,7 @@ import sqlite3
 from discovery import Discovery
 from pipeline import Pipeline
 from warm import Warm
+from candidates import Candidates
 import random
 from growth import (Ledger, Problem, VISITS, NAME, EMOJI, active_stories, suggestion, username,
                     match_contacts, search_public, data_dir)
@@ -121,6 +122,7 @@ class Gateway:
                     db.execute('INSERT OR IGNORE INTO assignments SELECT author,?,? FROM identities',(top[0],int(time.time())))
         self.assign=dict(db.execute('SELECT author,handle FROM assignments'))
         self.warm=Warm(self)
+        self.candidates=Candidates(self)
         with db:
             db.execute('CREATE TABLE IF NOT EXISTS resolve_budget(uid INTEGER PRIMARY KEY, day TEXT, n INTEGER, blocked INTEGER)')
 
@@ -368,6 +370,23 @@ class Gateway:
             with self.ledger.db:
                 self.ledger.db.execute('DELETE FROM jobs WHERE owner=?',(data.get('owner'),))
             return {'stopped':True}
+        if action=='candidates':
+            return self.candidates.view()
+        if action in ('candidates-approve','candidates-reject'):
+            if data.get('confirmed') is not True:
+                raise Problem('Подтвердите решение.')
+            try:
+                result=self.candidates.decide(data.get('names'),action=='candidates-approve')
+            except ValueError as exc:
+                raise Problem(str(exc))
+            log(f"Кандидаты: {'одобрено' if action=='candidates-approve' else 'отклонено'} {result['decided']}, в расписание {result['scheduled']}")
+            return result
+        if action=='candidates-add':
+            items=data.get('items')
+            if (not isinstance(items,list) or len(items)>20000 or not isinstance(data.get('source'),str)
+                    or any(not isinstance(i,list) or len(i)!=2 or not all(isinstance(x,str) for x in i) for i in items)):
+                raise Problem('Ошибка формата кандидатов.')
+            return {'added':self.candidates.add(items,data['source'][:40])}
         if action=='resume':
             handle=data.get('handle')
             if data.get('confirmed') is not True or handle not in self.paused:
