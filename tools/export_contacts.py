@@ -2,6 +2,8 @@
 
 Collects people from personal chats (and, separately, from the address book),
 removes everyone in "Hide my stories from", and writes files to ~/Downloads.
+Optional extra exclusions: ~/Downloads/telegram-<account>-exclusions-extra.txt,
+one @username per line. The final list for reactions is telegram-<account>-ready-<date>.txt.
 Sends nothing. Logs out at the end. Keeps no session on disk.
 """
 import asyncio
@@ -73,8 +75,21 @@ def write_txt(path, names):
     os.chmod(path, 0o600)
 
 
+def read_exclusions(acct):
+    path = OUT / f'telegram-{acct}-exclusions-extra.txt'
+    if not path.exists():
+        return path, set()
+    found = set()
+    for line in path.read_text('utf-8').splitlines():
+        line = re.sub(r'(?i)(https?://)?(www\.)?(t|telegram)\.me/', '@', line)
+        names = re.findall(r'(?<![A-Za-z0-9_])@?([A-Za-z][A-Za-z0-9_]{3,30}[A-Za-z0-9])(?![A-Za-z0-9_])', line)
+        if names:
+            found.add(names[-1].lower())
+    return path, found
+
+
 async def main():
-    acct = input('Ваш личный аккаунт без @ (например aevictory): ').strip().lstrip('@').lower()
+    acct = input('Ваш личный аккаунт без @ (например ivanova): ').strip().lstrip('@').lower()
     if not NAME.fullmatch(acct):
         raise Stop('Проверьте имя аккаунта.')
     api_id, api_hash = ask_credentials()
@@ -92,6 +107,8 @@ async def main():
         if not me or (me.username or '').lower() != acct:
             raise Stop('Вошли не в тот аккаунт (@%s). Ничего не сохранено.' % ((me.username or '?') if me else '?'))
         print('Вход выполнен: @%s. Читаю списки, это займёт до минуты…' % acct)
+        f_extra, extra = read_exclusions(acct)
+        print('Дополнительных исключений: %d (%s)' % (len(extra), f_extra.name if extra else 'файла нет'))
 
         hidden = await hidden_from_stories(client)
 
@@ -133,6 +150,9 @@ async def main():
         f_review = OUT / f'telegram-{acct}-review-{today}.csv'
         write_txt(f_chats, chat_names)
         write_txt(f_book, book_names)
+        ready = [n for n in chat_names + book_names if n not in extra and n != acct]
+        f_ready = OUT / f'telegram-{acct}-ready-{today}.txt'
+        write_txt(f_ready, ready)
         lines = []
         for i in sorted(hidden):
             u = hidden_from_stories.users.get(i)
@@ -152,6 +172,8 @@ async def main():
         print('Дополнительно — только из записной книжки: %d @имён → %s' % (len(book_names), f_book.name))
         print('Список исключений для проверки → %s' % f_hidden.name)
         print('Полная таблица для проверки → %s' % f_review.name)
+        print('ГОТОВЫЙ СПИСОК для реакций: %d @имён (без скрытых от историй и доп. исключений) → %s'
+              % (len(ready), f_ready.name))
     finally:
         try:
             if await client.is_user_authorized():

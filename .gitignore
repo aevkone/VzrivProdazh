@@ -1,0 +1,9 @@
+
+# Секреты и личные данные программы реакций
+*.session
+*.session-journal
+*.sqlite3
+telegram.env
+telegram-*.txt
+telegram-*.csv
+batch-*.txt
