@@ -1,0 +1,9 @@
+[Unit]
+Description=Проверка панели каждые 30 минут
+
+[Timer]
+OnActiveSec=5min
+OnUnitActiveSec=30min
+
+[Install]
+WantedBy=timers.target

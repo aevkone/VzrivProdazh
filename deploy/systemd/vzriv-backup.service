@@ -1,0 +1,20 @@
+[Unit]
+Description=Взрыв продаж — ежедневная копия базы
+ConditionPathExists=/opt/vzriv/data/activity.sqlite3
+
+[Service]
+Type=oneshot
+User=vzriv
+Group=vzriv
+ExecStart=/usr/bin/python3 -I -B /opt/vzriv/deploy/backup.py
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/vzriv/backup
+InaccessiblePaths=-/opt/vzriv/data/sessions -/opt/vzriv/data/telegram.env
+PrivateNetwork=yes
+PrivateTmp=yes
+PrivateDevices=yes
+UMask=0077
+LimitCORE=0
+TimeoutStartSec=10min

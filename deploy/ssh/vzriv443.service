@@ -1,0 +1,13 @@
+[Unit]
+Description=Vzriv SSH on port 443
+After=network-online.target ssh.service
+Wants=network-online.target ssh.service
+[Service]
+Type=exec
+ExecStartPre=/usr/sbin/sshd -t -f /etc/ssh/vzriv443.conf
+ExecStart=/usr/sbin/sshd -D -e -f /etc/ssh/vzriv443.conf
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+[Install]
+WantedBy=multi-user.target

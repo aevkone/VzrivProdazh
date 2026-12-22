@@ -1,0 +1,31 @@
+[Unit]
+Description=Взрыв продаж — постоянное подключение
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=1h
+StartLimitBurst=3
+ConditionPathExists=/opt/vzriv/data/telegram.env
+ConditionPathExistsGlob=/opt/vzriv/data/sessions/*.session
+
+[Service]
+Type=exec
+User=vzriv
+Group=vzriv
+WorkingDirectory=/opt/vzriv/app
+Environment=TZ=Europe/Moscow VZRIV_DATA=/opt/vzriv/data VZRIV_PANEL_PORTS=18764,18765 PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/flock -F -n -E 75 /opt/vzriv/data/gateway.lock /opt/vzriv/venv/bin/python -B /opt/vzriv/app/gateway.py serve --headless
+Restart=always
+RestartSec=30s
+RestartPreventExitStatus=75
+TimeoutStopSec=60s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/vzriv/data
+PrivateTmp=yes
+PrivateDevices=yes
+UMask=0077
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

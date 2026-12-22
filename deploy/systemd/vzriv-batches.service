@@ -1,0 +1,22 @@
+[Unit]
+Description=Взрыв продаж — проверка панели и списков
+Requisite=vzriv-gateway.service
+After=vzriv-gateway.service
+
+[Service]
+Type=oneshot
+User=vzriv
+Group=vzriv
+WorkingDirectory=/opt/vzriv/app
+Environment=TZ=Europe/Moscow VZRIV_DATA=/opt/vzriv/data
+ExecStart=/opt/vzriv/venv/bin/python -B /opt/vzriv/app/batch_watch.py
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/vzriv/data
+InaccessiblePaths=-/opt/vzriv/data/sessions -/opt/vzriv/data/telegram.env
+PrivateTmp=yes
+PrivateDevices=yes
+UMask=0077
+LimitCORE=0
+TimeoutStartSec=10min

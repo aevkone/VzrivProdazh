@@ -1,0 +1,23 @@
+Port 443
+AddressFamily inet
+ListenAddress <SERVER_IPV4>
+HostKey /etc/ssh/ssh_host_ed25519_key
+PidFile /run/vzriv443.pid
+AllowUsers root
+PermitRootLogin prohibit-password
+AuthenticationMethods publickey
+AuthorizedKeysFile /root/.ssh/authorized_keys
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+UsePAM yes
+AllowTcpForwarding local
+PermitOpen <PANEL_LOOPBACK_IPV4>:18764
+AllowStreamLocalForwarding no
+AllowAgentForwarding no
+X11Forwarding no
+PermitTunnel no
+MaxAuthTries 2
+LoginGraceTime 20
+MaxStartups 4:30:12
+Subsystem sftp internal-sftp
