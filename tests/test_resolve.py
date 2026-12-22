@@ -7,6 +7,7 @@ TMP = Path(tempfile.mkdtemp())
 os.environ['VZRIV_DATA'] = str(TMP)
 sys.path.insert(0, sys.argv[1])
 import gateway as gw
+gw.RESOLVE_SPREAD = 0   # в основной части теста поиски без пауз между ними
 from growth import Ledger
 from telethon import types, functions, errors
 
@@ -87,6 +88,37 @@ async def main():
         g.jobs['anton']['authors'][n] = 0
     picks = {g.choose('main_acc', time.time())[1] for _ in range(30)}
     ok(picks and picks <= g.known(1), 'найденные люди продолжают получать визиты, новые ждут')
+
+    # гибкий лимит: ограничение снижает лимит, день без ограничений с выбранным лимитом — повышает
+    day, n, blocked, cap, last = g.resolve_state(1)
+    ok(cap == int(48 * gw.PEOPLE_CUT), f'после ограничения лимит снижен: {cap}')
+    with g.ledger.db:
+        g.ledger.db.execute("UPDATE resolve_budget SET day='2000-01-01', n=?, blocked=0", (cap,))
+    ok(g.resolve_state(1)[3] == cap, 'ограничение было меньше суток назад — лимит не растёт')
+    with g.ledger.db:
+        g.ledger.db.execute("UPDATE resolve_budget SET day='2000-01-01', n=?, last_flood=0", (cap,))
+    grown = g.resolve_state(1)[3]
+    ok(grown == max(cap + 5, int(cap * gw.PEOPLE_GROW)), f'лимит выбран без ограничений — вырос {cap} → {grown}')
+    with g.ledger.db:
+        g.ledger.db.execute("UPDATE resolve_budget SET day='2000-01-01', n=3")
+    ok(g.resolve_state(1)[3] == grown, 'лимит почти не использован — не растёт')
+    with g.ledger.db:
+        g.ledger.db.execute("UPDATE resolve_budget SET day='2000-01-01', n=1000, cap=?", (gw.PEOPLE_MAX,))
+    ok(g.resolve_state(1)[3] == gw.PEOPLE_MAX, 'потолок лимита')
+    with g.ledger.db:
+        g.ledger.db.execute("UPDATE resolve_budget SET cap=?, last_flood=0", (gw.PEOPLE_MIN,))
+    g.spend_resolve(1, blocked=int(time.time()) + 10)
+    ok(g.resolve_state(1)[3] == gw.PEOPLE_MIN, 'нижняя граница лимита')
+
+    # поиски растянуты: после поиска следующий — не раньше чем через 12 ч / лимит
+    gw.RESOLVE_SPREAD = 12 * 3600
+    with g.ledger.db:
+        g.ledger.db.execute("UPDATE resolve_budget SET blocked=0, n=0, cap=40, last_at=?", (int(time.time()),))
+    ok(g.resolves_left(1) == 0, 'сразу после поиска следующий ждёт')
+    with g.ledger.db:
+        g.ledger.db.execute("UPDATE resolve_budget SET last_at=?", (int(time.time()) - 12 * 3600 // 40 - 1,))
+    ok(g.resolves_left(1) == 40, 'через 18 минут поиск снова разрешён')
+    gw.RESOLVE_SPREAD = 0
 
     # несуществующее имя убирается из расписания
     c.flood = False

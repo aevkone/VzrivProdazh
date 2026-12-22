@@ -39,7 +39,11 @@ PACE = 60               # не больше одной проверки чело
 WARMUP_DAYS = 7         # новый аккаунт первую неделю — в половину скорости
 # Поиск человека по @имени (contacts.ResolveUsername) Telegram ограничивает строже всего.
 # Каждого нового человека ищем один раз и не больше этого числа в сутки на аккаунт.
-PEOPLE_PER_DAY = 40
+PEOPLE_PER_DAY = 40      # стартовый суточный лимит поиска людей по @имени на аккаунт
+PEOPLE_MIN, PEOPLE_MAX = 20, 150   # гибкий лимит: растёт без ограничений Telegram, падает при ограничении
+PEOPLE_GROW = 1.2        # +20% на следующий день, если вчерашний лимит выбран (>=90%) и Telegram не ограничивал
+PEOPLE_CUT = 0.7         # -30% сразу при ограничении поиска
+RESOLVE_SPREAD = 12*3600 # суточный лимит растягивается минимум на 12 часов, без серий подряд
 
 
 class NoResolve(Problem):
@@ -125,27 +129,53 @@ class Gateway:
         self.candidates=Candidates(self)
         with db:
             db.execute('CREATE TABLE IF NOT EXISTS resolve_budget(uid INTEGER PRIMARY KEY, day TEXT, n INTEGER, blocked INTEGER)')
+            cols={r[1] for r in db.execute('PRAGMA table_info(resolve_budget)')}
+            for col in ('cap','last_flood','last_at'):
+                if col not in cols:
+                    db.execute(f'ALTER TABLE resolve_budget ADD COLUMN {col} INTEGER')
 
     # --- Суточный лимит поиска новых людей по @имени, отдельно для каждого аккаунта.
     def resolve_state(self,uid):
-        row=self.ledger.db.execute('SELECT day,n,blocked FROM resolve_budget WHERE uid=?',(uid,)).fetchone()
+        """(день, поисков сегодня, блок до, лимит на сегодня, время последнего поиска).
+        При смене дня лимит пересчитывается: рост, если вчера он выбран и ограничений не было."""
+        db=self.ledger.db
+        row=db.execute('SELECT day,n,blocked,cap,last_flood,last_at FROM resolve_budget WHERE uid=?',(uid,)).fetchone()
         day=time.strftime('%Y-%m-%d')
         if not row:
-            return day,0,0
-        return day,(row[1] if row[0]==day else 0),(row[2] or 0)
+            return day,0,0,PEOPLE_PER_DAY,0
+        old_day,n,blocked,cap,flood,last=row[0],row[1] or 0,row[2] or 0,row[3] or PEOPLE_PER_DAY,row[4] or 0,row[5] or 0
+        if old_day!=day:
+            new=cap
+            if n>=cap*0.9 and time.time()-flood>24*3600:
+                new=min(PEOPLE_MAX,max(cap+5,int(cap*PEOPLE_GROW)))
+            with db:
+                db.execute('UPDATE resolve_budget SET day=?,n=0,cap=? WHERE uid=?',(day,new,uid))
+            log(f'Поиск людей, аккаунт {uid}: вчера {n} из {cap}, лимит на сегодня {new}')
+            return day,0,blocked,new,last
+        return day,n,blocked,cap,last
 
     def resolves_left(self,uid,handle=None):
-        day,n,blocked=self.resolve_state(uid)
+        day,n,blocked,cap,last=self.resolve_state(uid)
         if blocked>time.time():
             return 0
-        limit=PEOPLE_PER_DAY//2 if handle and self.pace(handle)>PACE else PEOPLE_PER_DAY
+        limit=max(1,cap//2) if handle and self.pace(handle)>PACE else cap
+        if RESOLVE_SPREAD and time.time()-last<RESOLVE_SPREAD/limit:
+            return 0   # не подряд: следующий поиск — после паузы, найденные люди продолжают получать визиты
         return max(0,limit-n)
 
     def spend_resolve(self,uid,blocked=None):
-        day,n,old=self.resolve_state(uid)
+        day,n,old,cap,last=self.resolve_state(uid)
+        now=int(time.time())
         with self.ledger.db:
-            self.ledger.db.execute('INSERT OR REPLACE INTO resolve_budget VALUES(?,?,?,?)',
-                                   (uid,day,n+(0 if blocked else 1),blocked or old))
+            if blocked:
+                cut=max(PEOPLE_MIN,int(cap*PEOPLE_CUT))
+                self.ledger.db.execute('INSERT OR REPLACE INTO resolve_budget(uid,day,n,blocked,cap,last_flood,last_at) VALUES(?,?,?,?,?,?,?)',
+                                       (uid,day,n,blocked,cut,now,last))
+                log(f'Поиск людей, аккаунт {uid}: ограничение Telegram, лимит снижен {cap} → {cut}')
+            else:
+                row=self.ledger.db.execute('SELECT last_flood FROM resolve_budget WHERE uid=?',(uid,)).fetchone()
+                self.ledger.db.execute('INSERT OR REPLACE INTO resolve_budget(uid,day,n,blocked,cap,last_flood,last_at) VALUES(?,?,?,?,?,?,?)',
+                                       (uid,day,n+1,old,cap,(row[0] if row else 0) or 0,now))
 
     def known(self,uid):
         return {r[0] for r in self.ledger.db.execute('SELECT author FROM user_peers WHERE owner=?',(uid,))}

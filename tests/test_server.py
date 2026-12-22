@@ -8,6 +8,7 @@ os.environ['VZRIV_DATA'] = str(TMP)
 os.environ['VZRIV_PANEL_PORTS'] = '18799,18798'
 sys.path.insert(0, sys.argv[1])
 import gateway as gw
+gw.RESOLVE_SPREAD = 0   # модель: поиски без пауз между ними
 from growth import Ledger
 from telethon import types, functions, errors
 

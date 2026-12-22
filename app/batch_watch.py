@@ -113,6 +113,25 @@ def summary():
     return ', '.join(f'@{h} {n}' for h, n in rows) or 'нет'
 
 
+def today():
+    """Итоги дня с полуночи: реакции, люди с реакциями, всего найденных людей, поиск по @имени (сделано/лимит)."""
+    try:
+        db = sqlite3.connect(f'file:{DB}?mode=ro', uri=True)
+        start = int(time.mktime(time.strptime(time.strftime('%Y-%m-%d'), '%Y-%m-%d')))
+        sent, people = db.execute("SELECT COUNT(*), COUNT(DISTINCT peer) FROM reactions "
+                                  "WHERE status='sent' AND ts>=?", (start,)).fetchone()
+        found = db.execute('SELECT COUNT(DISTINCT author) FROM user_peers').fetchone()[0]
+        search = {}
+        cols = {r[1] for r in db.execute('PRAGMA table_info(resolve_budget)')}
+        if 'cap' in cols:
+            day = time.strftime('%Y-%m-%d')
+            for uid, d, n, cap in db.execute('SELECT uid, day, n, cap FROM resolve_budget'):
+                search[str(uid)] = f'{n if d == day else 0}/{cap or 40}'
+        return dict(sent=sent, people=people, found=found, search=search)
+    except sqlite3.Error:
+        return None
+
+
 def main():
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
     try:
@@ -196,6 +215,14 @@ def main():
     left = {k: v['total'] for k, v in jobs.items()}
     log(f'работают: {", ".join("@" + h for h in working)}; в расписаниях: {left}; '
         f'закреплено: {acc.get("assigned", {})}; реакций за 30 мин: {summary()}')
+    day = today()
+    if day:
+        log(f'сегодня: реакций {day["sent"]}, людям {day["people"]}; найдено людей всего {day["found"]}; '
+            f'поиск по @имени (сделано/лимит): {day["search"]}')
+        history = state.setdefault('daily', {})
+        history[time.strftime('%Y-%m-%d')] = day
+        for old in sorted(history)[:-60]:
+            del history[old]
     STATE.write_text(json.dumps(state))
 
 
