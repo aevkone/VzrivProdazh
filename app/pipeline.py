@@ -41,7 +41,7 @@ def explicit(text,source):
     return names.pop() if len(names)==1 else ''
 
 # Telegram limits username lookups (contacts.ResolveUsername) much harder than reads by id.
-NEW_PER_DAY=80
+NEW_PER_DAY=30  # поиск площадок; вместе с поиском людей (40) — до 70 в сутки на аккаунт
 MISSING_TTL=7*86400
 
 class NoBudget(Exception):

@@ -35,6 +35,17 @@ PANEL_HOSTS = {'127.0.0.1:%s' % p.strip() for p in
 POOL = '*'              # расписание на все подключённые аккаунты
 PACE = 60               # не больше одной проверки человека в минуту на аккаунт
 WARMUP_DAYS = 7         # новый аккаунт первую неделю — в половину скорости
+# Поиск человека по @имени (contacts.ResolveUsername) Telegram ограничивает строже всего.
+# Каждого нового человека ищем один раз и не больше этого числа в сутки на аккаунт.
+PEOPLE_PER_DAY = 40
+
+
+class NoResolve(Problem):
+    pass
+
+
+class Missing(Problem):
+    pass
 NET_ERRORS = (OSError, asyncio.TimeoutError, asyncio.IncompleteReadError, errors.ServerError)
 
 
@@ -106,6 +117,49 @@ class Gateway:
                 if top:
                     db.execute('INSERT OR IGNORE INTO assignments SELECT author,?,? FROM identities',(top[0],int(time.time())))
         self.assign=dict(db.execute('SELECT author,handle FROM assignments'))
+        with db:
+            db.execute('CREATE TABLE IF NOT EXISTS resolve_budget(uid INTEGER PRIMARY KEY, day TEXT, n INTEGER, blocked INTEGER)')
+
+    # --- Суточный лимит поиска новых людей по @имени, отдельно для каждого аккаунта.
+    def resolve_state(self,uid):
+        row=self.ledger.db.execute('SELECT day,n,blocked FROM resolve_budget WHERE uid=?',(uid,)).fetchone()
+        day=time.strftime('%Y-%m-%d')
+        if not row:
+            return day,0,0
+        return day,(row[1] if row[0]==day else 0),(row[2] or 0)
+
+    def resolves_left(self,uid,handle=None):
+        day,n,blocked=self.resolve_state(uid)
+        if blocked>time.time():
+            return 0
+        limit=PEOPLE_PER_DAY//2 if handle and self.pace(handle)>PACE else PEOPLE_PER_DAY
+        return max(0,limit-n)
+
+    def spend_resolve(self,uid,blocked=None):
+        day,n,old=self.resolve_state(uid)
+        with self.ledger.db:
+            self.ledger.db.execute('INSERT OR REPLACE INTO resolve_budget VALUES(?,?,?,?)',
+                                   (uid,day,n+(0 if blocked else 1),blocked or old))
+
+    def known(self,uid):
+        return {r[0] for r in self.ledger.db.execute('SELECT author FROM user_peers WHERE owner=?',(uid,))}
+
+    async def channel(self,client,uid):
+        """Канал по сохранённому номеру; поиск по имени — только если номера нет."""
+        saved=json.loads(self.discovery.get('channel_peers') or '{}')
+        legacy=json.loads(self.discovery.get('channel_peer_v1') or '{}')
+        if legacy.get('uid') and str(legacy['uid']) not in saved:
+            saved[str(legacy['uid'])]=[legacy['id'],legacy['hash']]
+        if str(uid) in saved:
+            try:
+                return await client.get_entity(types.InputPeerChannel(*saved[str(uid)]))
+            except (ValueError,TypeError,errors.ChannelInvalidError,errors.ChannelPrivateError):
+                pass
+        target=await client.get_entity('@'+CHANNEL)
+        if isinstance(target,types.Channel) and target.access_hash is not None:
+            saved[str(uid)]=[target.id,target.access_hash]
+            self.discovery.put('channel_peers',json.dumps(saved))
+        return target
 
     # --- Несколько аккаунтов: человек закреплён за одним аккаунтом навсегда.
     def register(self,handle):
@@ -402,9 +456,9 @@ class Gateway:
                     return dict(peer=str(person.id),stories=[dict(id=i.id,read=i.id<=read,
                                 emoji=suggestion(i.caption)) for i in items])
                 if action == 'apply':
-                    return await self.apply(client, data)
+                    return await self.apply(client, data, uid)
                 if action == 'count':
-                    response = await client(functions.channels.GetFullChannelRequest(CHANNEL))
+                    response = await client(functions.channels.GetFullChannelRequest(await self.channel(client,uid)))
                     n = response.full_chat.participants_count
                     if n is None:
                         raise Problem('Число подписчиков недоступно.')
@@ -449,7 +503,18 @@ class Gateway:
                 with db:
                     db.execute('DELETE FROM user_peers WHERE author=? AND owner=?',(author,uid))
         if person is None:
-            person=await client.get_entity('@'+author)
+            if self.resolves_left(uid)<=0:
+                raise NoResolve('Лимит поиска новых людей на сегодня исчерпан')
+            self.spend_resolve(uid)   # Telegram считает и неудачные поиски
+            try:
+                person=await client.get_entity('@'+author)
+            except errors.FloodWaitError as exc:
+                self.spend_resolve(uid,blocked=int(time.time())+exc.seconds+300)
+                log(f'Поиск по @имени ограничен Telegram на {exc.seconds} с (аккаунт {uid}). '
+                    'Реакции найденным людям продолжаются, новые ждут.')
+                raise NoResolve('Поиск новых людей временно ограничен Telegram') from exc
+            except (ValueError,errors.UsernameInvalidError,errors.UsernameNotOccupiedError) as exc:
+                raise Missing('Такого @имени больше нет') from exc
             if isinstance(person,types.User) and username(person)==author and person.access_hash is not None:
                 with db:
                     db.execute('INSERT OR REPLACE INTO user_peers VALUES(?,?,?,?)',(author,uid,person.id,person.access_hash))
@@ -491,6 +556,8 @@ class Gateway:
 
     def choose(self,handle,now):
         load=self.load()
+        uid=self.clients[handle][0] if handle in self.clients else None
+        known=None if uid is None or self.resolves_left(uid,handle)>0 else self.known(uid)
         choices=[]
         for job in self.jobs.values():
             pool=self.pool(job)
@@ -503,6 +570,8 @@ class Gateway:
             lightest=min((weight(h) for h in ready),default=0)
             for n,t in job['authors'].items():
                 owner=self.assign.get(n)
+                if known is not None and n not in known:
+                    continue
                 if t<=now and (owner==handle or (owner is None and weight(handle)<=lightest)):
                     choices.append((job,n))
         return random.choice(choices) if choices else (None,None)
@@ -580,6 +649,13 @@ class Gateway:
                 job['status']=f'@{author} · визит {step} из {VISITS} · отправлено {count} · проверить {skipped}'
             except (errors.FloodWaitError,errors.PeerFloodError) as exc:
                 self.pause(handle,f'Ограничение Telegram {type(exc).__name__} {getattr(exc,"seconds","")}'.strip())
+            except Missing:
+                log(f'@{author}: такого @имени больше нет — убран из расписания')
+                self.update_due(author,0)
+            except NoResolve as exc:
+                if author in job['authors']:
+                    job['authors'][author]=time.time()+3600
+                job['status']=f'{exc} · новые люди ждут, найденные продолжают'
             except (ValueError,Problem):
                 job['status']='@'+author+' · проверьте автора или историю'
             except NET_ERRORS:
@@ -614,7 +690,7 @@ class Gateway:
                 except asyncio.TimeoutError:
                     self.hold(h,120,'Telegram не ответил за 45 секунд')
 
-    async def apply(self, client, data):
+    async def apply(self, client, data, uid=None):
         name, about = data.get('name'), data.get('text')
         if data.get('confirmed') is not True:
             raise Problem('Оформление требует подтверждения.')
@@ -624,7 +700,7 @@ class Gateway:
         if invite:
             if not isinstance(invite,str) or not re.fullmatch(r'https://t\.me/\+[A-Za-z0-9_-]{8,40}',invite):
                 raise Problem('Используйте дополнительную ссылку от администратора канала.')
-            target = await client.get_entity('@'+CHANNEL)
+            target = await self.channel(client,uid)
             info = await client(functions.messages.CheckChatInviteRequest(invite.split('+')[1]))
             chat = getattr(info,'chat',None)
             if not isinstance(chat,types.Channel) or chat.id != target.id or not chat.broadcast:
@@ -762,7 +838,11 @@ async def login(gateway, api_id, api_hash, fixed_handle=None, session=None):
         me=await client.get_me()
         if not me or me.bot or (me.username or '').lower()!=username:
             raise Problem('Имя не совпало. Аккаунт не добавлен.')
-        target=await client.get_entity('@'+CHANNEL)
+        try:
+            target=await gateway.channel(client,me.id)
+        except errors.FloodWaitError as exc:
+            raise Problem(f'Telegram ограничил поиск по имени ещё на {exc.seconds//3600} ч {exc.seconds%3600//60} мин. '
+                          'Сохранённого номера канала для этого аккаунта нет — войдите позже.') from exc
         if not isinstance(target,types.Channel) or not target.broadcast or target.creator or target.admin_rights:
             raise Problem('Нужен аккаунт без прав владельца или администратора канала.')
         gateway.clients[username]=(me.id, client)
@@ -834,8 +914,8 @@ async def main():
                         print('Telegram отклонил параметры приложения. Скопируйте оба значения из одного приложения.')
                         api_id,api_hash=read_credentials()
                         continue
-                    except (errors.FloodWaitError,errors.PeerFloodError):
-                        print('Telegram запросил паузу. Вход остановлен.')
+                    except (errors.FloodWaitError,errors.PeerFloodError) as exc:
+                        print(f'Telegram запросил паузу {getattr(exc,"seconds","?")} с ({type(exc).__name__}). Вход остановлен.')
                         break
                     except Exception:
                         print('Не удалось войти. Проверьте доступность Telegram и данные входа.')
