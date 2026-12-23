@@ -3,7 +3,7 @@ import asyncio
 import sqlite3
 from discovery import Discovery
 from pipeline import Pipeline
-from warm import Warm
+from warm import Warm, exclusions
 from candidates import Candidates
 import random
 from growth import (Ledger, Problem, VISITS, NAME, EMOJI, active_stories, suggestion, username,
@@ -50,6 +50,7 @@ SESSIONS_EVERY = 6*3600  # раз в 6 ч сверяем список устро
 OTHER_ACTIVE = 2*3600    # копия программы, активная за последние 2 ч, — второй экземпляр
 FRESH_HOURS = 72         # после нового входа 3 суток — половинная скорость
 REVOKED = 'Telegram отключил сеанс (вход признан подозрительным). Нужен повторный вход'
+HIDE_EVERY = 300         # «Скрыть мои истории от»: не чаще одного человека в 5 мин, поиск — из дневного лимита
 SUBS_EVERY = 3600        # замер числа подписчиков канала раз в час
 RESOLVE_SPREAD = 12*3600 # суточный лимит растягивается минимум на 12 часов, без серий подряд
 
@@ -426,6 +427,66 @@ class Gateway:
             log(f'@{handle}: кроме телефона подключены: {", ".join(extra)}. '
                 'Лишние устройства повышают риск отключения — закройте их в «Устройствах».')
         return 'ok'
+
+    # --- «Скрыть мои истории от»: люди из exclusions.txt не видят истории рабочих аккаунтов.
+    def hidden(self,handle):
+        db=self.ledger.db
+        db.execute('CREATE TABLE IF NOT EXISTS story_hidden(handle TEXT, name TEXT, status TEXT, peer INTEGER, at INTEGER, '
+                   'PRIMARY KEY(handle,name))')
+        return {r[0]:r[1] for r in db.execute('SELECT name,status FROM story_hidden WHERE handle=?',(handle,))}
+
+    async def hide_one(self,handle):
+        """Одно @имя из исключений → список «Скрыть мои истории от» (не блокировка: писать человек может)."""
+        if not self.ready(handle) or self.read_blocked():
+            return
+        todo=sorted(exclusions()-set(self.hidden(handle)))
+        uid,client=self.clients[handle]
+        if not todo or self.resolves_left(uid,handle)<=0:
+            return
+        name=todo[0]
+        async with self.lock:
+            if not self.ready(handle):
+                return
+            self.spend_resolve(uid)   # Telegram считает и неудачные поиски
+            pid=None
+            try:
+                person=await client.get_entity('@'+name)
+            except errors.FloodWaitError as exc:
+                self.spend_resolve(uid,blocked=int(time.time())+exc.seconds+300)
+                log(f'Поиск по @имени ограничен Telegram на {exc.seconds} с (аккаунт {uid}). Скрытие историй продолжится позже.')
+                return
+            except (ValueError,errors.UsernameInvalidError,errors.UsernameNotOccupiedError):
+                status='нет такого @имени'
+            else:
+                if not isinstance(person,types.User) or person.bot:
+                    status='не пользователь'
+                else:
+                    try:
+                        await client(functions.contacts.BlockRequest(id=person,my_stories_from=True))
+                    except (errors.FloodWaitError,errors.PeerFloodError) as exc:
+                        self.hold(handle,getattr(exc,'seconds',3600)+60,'Telegram ограничил «Скрыть истории». Пауза.')
+                        return
+                    status,pid='скрыто',person.id
+            with self.ledger.db:
+                self.ledger.db.execute('INSERT OR REPLACE INTO story_hidden VALUES(?,?,?,?,?)',
+                                       (handle,name,status,pid,int(time.time())))
+            left=len(todo)-1
+            log(f'@{handle}: истории скрыты от @{name}, осталось {left}' if pid
+                else f'@{handle}: @{name} — {status}, пропущен, осталось {left}')
+            if not left:
+                done=self.hidden(handle)
+                miss=[n for n,st in done.items() if st!='скрыто']
+                log(f'@{handle}: «Скрыть мои истории от» готово — {len(done)-len(miss)} чел.'
+                    + (f'; не найдены: {", ".join("@"+n for n in miss)}' if miss else ''))
+
+    async def hide_loop(self):
+        while True:
+            for handle in list(self.clients):
+                try:
+                    await self.hide_one(handle)
+                except (errors.RPCError,*NET_ERRORS) as exc:
+                    log(f'@{handle}: скрытие историй — ошибка {type(exc).__name__}, повтор позже')
+            await asyncio.sleep(HIDE_EVERY)
 
     async def sessions_loop(self):
         while True:
@@ -1166,7 +1227,7 @@ async def serve(g,server,stop=None):
     if not g.managed:
         loops.extend([('worker',g.worker,()),('discovery',g.discovery.loop,(g,CHANNEL)),('warm',g.warm.loop,()),
                       ('subscribers',g.subscribers_loop,()),('stories',g.scan_loop,()),
-                      ('sessions',g.sessions_loop,())])
+                      ('sessions',g.sessions_loop,()),('hide',g.hide_loop,())])
     for handle in g.clients:
         g.register(handle)
     g.restore_jobs()
