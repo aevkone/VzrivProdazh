@@ -46,6 +46,10 @@ PEOPLE_CUT = 0.7         # -30% сразу при ограничении пои�
 SCAN_EVERY = 2*3600     # пакетная проверка: у кого появились новые истории (до 100 человек за запрос)
 SCAN_BATCH = 100
 NO_STORY_WAIT = 6*3600  # без новой истории следующий визит — не раньше; пакетная проверка позовёт раньше
+SESSIONS_EVERY = 6*3600  # раз в 6 ч сверяем список устройств аккаунта
+OTHER_ACTIVE = 2*3600    # копия программы, активная за последние 2 ч, — второй экземпляр
+FRESH_HOURS = 72         # после нового входа 3 суток — половинная скорость
+REVOKED = 'Telegram отключил сеанс (вход признан подозрительным). Нужен повторный вход'
 SUBS_EVERY = 3600        # замер числа подписчиков канала раз в час
 RESOLVE_SPREAD = 12*3600 # суточный лимит растягивается минимум на 12 часов, без серий подряд
 
@@ -362,7 +366,72 @@ class Gateway:
     def pace(self,handle):
         row=self.ledger.db.execute('SELECT added FROM accounts WHERE handle=?',(handle,)).fetchone()
         young=row is not None and time.time()-row[0]<WARMUP_DAYS*86400
-        return PACE*2 if young else PACE
+        return PACE*2 if young or self.fresh(handle) else PACE
+
+    # --- Безопасность сеанса: один экземпляр программы на аккаунт, без лишних устройств.
+    def fresh(self,handle):
+        at=float(self.discovery.get('login_at:'+handle) or 0)
+        return time.time()-at<FRESH_HOURS*3600
+
+    def mark_login(self,handle):
+        self.discovery.put('login_at:'+handle,str(int(time.time())))
+
+    async def lost(self,handle,client):
+        """get_me() вернул пусто: сеанс отключён Telegram или временный сбой."""
+        try:
+            await asyncio.wait_for(client(functions.updates.GetStateRequest()),12)
+        except (errors.UnauthorizedError,errors.AuthKeyNotFound,errors.AuthKeyDuplicatedError):
+            return self.revoked(handle)
+        except Exception:
+            self.hold(handle,60,'Нет связи с Telegram. Переподключаюсь.')
+            return
+        self.pause(handle,'Имя или владелец аккаунта изменились')
+
+    def revoked(self,handle):
+        self.pause(handle,REVOKED)
+        self.link_status[handle]='Сеанс отключён Telegram. Нужен вход.'
+        self.discovery.put('revoked:'+handle,str(int(time.time())))
+
+    async def check_sessions(self,handle):
+        """Сверка «Устройств»: второй экземпляр программы — пауза; старые сеансы программы закрываем."""
+        if handle not in self.clients or handle in self.paused:
+            return
+        uid,client=self.clients[handle]
+        try:
+            res=await asyncio.wait_for(client(functions.account.GetAuthorizationsRequest()),20)
+        except (errors.UnauthorizedError,errors.AuthKeyNotFound,errors.AuthKeyDuplicatedError):
+            return self.revoked(handle)
+        except (errors.FloodWaitError,errors.RPCError,*NET_ERRORS,asyncio.TimeoutError) as exc:
+            log(f'@{handle}: список устройств недоступен ({type(exc).__name__})')
+            return
+        ours=getattr(client,'api_id',None); now=time.time(); extra=[]
+        for a in res.authorizations:
+            if a.current:
+                continue
+            where=a.country or 'страна неизвестна'
+            if ours and a.api_id==ours:
+                active=a.date_active.timestamp() if a.date_active else 0
+                if now-active<OTHER_ACTIVE:
+                    self.pause(handle,f'Программа уже работает с этого аккаунта на другом устройстве ({where}). '
+                               'Второй экземпляр остановлен')
+                    return 'conflict'
+                try:
+                    await client(functions.account.ResetAuthorizationRequest(hash=a.hash))
+                    log(f'@{handle}: закрыт старый сеанс программы ({where})')
+                except (errors.RPCError,*NET_ERRORS) as exc:
+                    extra.append(f'старый сеанс программы ({where}, {type(exc).__name__})')
+            elif not a.official_app or a.platform.lower() in ('web','') or 'web' in (a.app_name or '').lower():
+                extra.append(f'{a.app_name or a.device_model} ({where})')
+        if extra:
+            log(f'@{handle}: кроме телефона подключены: {", ".join(extra)}. '
+                'Лишние устройства повышают риск отключения — закройте их в «Устройствах».')
+        return 'ok'
+
+    async def sessions_loop(self):
+        while True:
+            for handle in list(self.clients):
+                await self.check_sessions(handle)
+            await asyncio.sleep(SESSIONS_EVERY)
 
     def pool(self,job):
         return list(self.clients) if job['handle']==POOL else [job['handle']]
@@ -448,7 +517,10 @@ class Gateway:
                 if not client.is_connected():
                     await asyncio.wait_for(client.connect(),20)
                 me=await asyncio.wait_for(client.get_me(),12)
-                if not me or me.id!=uid or username(me)!=handle:
+                if not me:
+                    await self.lost(handle,client)
+                    return
+                if me.id!=uid or username(me)!=handle:
                     self.pause(handle,'Имя или владелец аккаунта изменились')
                     self.link_status[handle]='Нужен повторный вход. Проверьте аккаунт.'
                     return
@@ -458,8 +530,7 @@ class Gateway:
                     self.link_status[handle]='Пауза по ограничению Telegram'
                 return
             except (errors.UnauthorizedError,errors.AuthKeyNotFound,errors.AuthKeyDuplicatedError):
-                self.pause(handle,'Сеанс недействителен, нужен вход')
-                self.link_status[handle]='Сеанс недействителен. Нужен вход.'
+                self.revoked(handle)
                 return
             except (*NET_ERRORS,errors.RPCError):
                 attempts=min(self.failures.get(handle,0)+1,6)
@@ -802,7 +873,10 @@ class Gateway:
             sending=False
             try:
                 me=await client.get_me()
-                if not me or me.id!=uid or username(me)!=handle:
+                if not me:
+                    await self.lost(handle,client)
+                    return
+                if me.id!=uid or username(me)!=handle:
                     self.pause(handle,'Имя или владелец аккаунта изменились')
                     return
                 person=await self.person(client,author,uid)
@@ -1059,7 +1133,10 @@ async def login(gateway, api_id, api_hash, fixed_handle=None, session=None):
         if not isinstance(target,types.Channel) or not target.broadcast or target.creator or target.admin_rights:
             raise Problem('Нужен аккаунт без прав владельца или администратора канала.')
         gateway.clients[username]=(me.id, client)
+        gateway.mark_login(username)
         print('Подключён @'+username)
+        if await gateway.check_sessions(username)=='conflict':
+            print('Внимание: программа уже работает с этого аккаунта на другом устройстве. Остановите её там.')
     finally:
         if username not in gateway.clients:
             await logout(client)
@@ -1088,7 +1165,8 @@ async def serve(g,server,stop=None):
     loops=[('network',g.maintain_links,()),('research',g.pipeline.loop,(g,))]
     if not g.managed:
         loops.extend([('worker',g.worker,()),('discovery',g.discovery.loop,(g,CHANNEL)),('warm',g.warm.loop,()),
-                      ('subscribers',g.subscribers_loop,()),('stories',g.scan_loop,())])
+                      ('subscribers',g.subscribers_loop,()),('stories',g.scan_loop,()),
+                      ('sessions',g.sessions_loop,())])
     for handle in g.clients:
         g.register(handle)
     g.restore_jobs()
