@@ -43,6 +43,8 @@ class Fake:
         self.calls.append(('resolve', x))
         if x == '@news_channel':
             return types.Channel(id=77, title='n', photo=types.ChatPhotoEmpty(), date=None, access_hash=9, broadcast=True)
+        if x == '@secret_chat':
+            return types.Channel(id=88, title='s', photo=types.ChatPhotoEmpty(), date=None, access_hash=3, megagroup=True, left=True)
         if x == '@gone_chat':
             raise errors.UsernameNotOccupiedError(request=None)
         return types.Channel(id=55, title='b', photo=types.ChatPhotoEmpty(), date=None, access_hash=8, megagroup=True, left=True)
@@ -51,6 +53,10 @@ class Fake:
         if self.flood:
             raise self.flood
         self.calls.append(type(req).__name__)
+        if isinstance(req, functions.channels.GetFullChannelRequest):
+            from types import SimpleNamespace
+            hidden = req.channel.channel_id in (66, 88)
+            return SimpleNamespace(full_chat=SimpleNamespace(participants_hidden=hidden, can_view_participants=not hidden))
         if isinstance(req, functions.channels.GetParticipantsRequest) and req.channel.channel_id == 66:
             return types.channels.ChannelParticipants(count=2, participants=[
                 types.ChannelParticipantCreator(user_id=9, admin_rights=types.ChatAdminRights(), rank=None)],
@@ -77,8 +83,8 @@ class Fake:
 
 async def main():
     (TMP / 'exclusions.txt').write_text('@hidden_one\n', 'utf-8')
-    (TMP / 'chats.txt').write_text('# утверждено\n@gone_chat\nhttps://t.me/news_channel\nt.me/Biz_Chat\n', 'utf-8')
-    ok(ch.approved_chats() == ['gone_chat', 'news_channel', 'biz_chat'], 'список чатов читается из ссылок и @имён')
+    (TMP / 'chats.txt').write_text('# утверждено\n@gone_chat\nhttps://t.me/news_channel\n@secret_chat\nt.me/Biz_Chat\n', 'utf-8')
+    ok(ch.approved_chats() == ['gone_chat', 'news_channel', 'secret_chat', 'biz_chat'], 'список чатов читается из ссылок и @имён')
     g = gw.Gateway(Ledger(str(TMP / 'a.sqlite3')))
     c = Fake()
     g.clients = {'main_acc': (1, c)}
@@ -98,6 +104,9 @@ async def main():
     await run()
     ok(g.chats.rows('main_acc')['news_channel']['status'] == 'не группа', 'канал не трогаем')
     ok('JoinChannelRequest' not in c.calls, 'в каналы не вступаем')
+    await run()
+    ok(g.chats.rows('main_acc')['secret_chat']['status'] == 'участники скрыты', 'скрытый чат распознан по карточке')
+    ok('JoinChannelRequest' not in c.calls and g.chats.today('main_acc')['joins'] == 0, 'в скрытый чат не вступаем, лимит не тратим')
     await run()
     rows = g.chats.rows('main_acc')
     ok(rows['biz_chat']['status'] == 'вступили', 'вступили в чат')
@@ -119,7 +128,7 @@ async def main():
     ok(set(g.jobs['found']['authors']) == {'biz_anna', 'biz_vera', 'biz_gleb'}, 'люди в расписании «Из поиска»')
     ok(all(g.assign[n] == 'main_acc' for n in peers), 'закреплены за выгрузившим аккаунтом')
     used = g.resolve_state(1)[1]
-    ok(used == 3, 'поиск по @имени потрачен только на три чата, не на людей')
+    ok(used == 4, 'поиск по @имени потрачен только на четыре чата, не на людей')
 
     # Визит к человеку из чата не тратит поиск.
     p = await g.person(c, 'biz_vera', 1)
@@ -151,11 +160,9 @@ async def main():
     used = g.resolve_state(1)[1]; joins = c.calls.count('JoinChannelRequest')
     await run()
     r = g.chats.rows('main_acc')['phone_chat']
-    ok(r['status'] == 'вступили' and r['cid'] == 66, 'чат с телефона найден в списке чатов')
+    ok(r['status'] == 'по сообщениям' and r['cid'] == 66, 'чат с телефона найден; участники скрыты — сразу по сообщениям')
     ok(g.resolve_state(1)[1] == used and c.calls.count('JoinChannelRequest') == joins, 'без поиска и без вступления')
     # Скрытые участники (видны только админы) → авторы сообщений за 30 дней.
-    await run()
-    ok(g.chats.rows('main_acc')['phone_chat']['status'] == 'по сообщениям', 'скрытый список распознан')
     await run()
     r = g.chats.rows('main_acc')['phone_chat']
     peers = {a for (a,) in g.ledger.db.execute('SELECT author FROM user_peers')}

@@ -29,6 +29,7 @@ def log(message):
 
 CHATS_EVERY = 15 * 60        # одно действие на аккаунт раз в 15 минут
 JOIN_DAY = 4                 # вступлений в день (свежий аккаунт — вдвое меньше)
+PROBE_DAY = 10               # проверок карточек чатов в день (каждая — один поиск по @имени)
 PEOPLE_DAY = 250             # новых людей в день (свежий аккаунт — вдвое меньше)
 PAGE = 200
 MAX_OFFSET = 10000
@@ -165,6 +166,19 @@ class Chats:
                 self.block[handle] = now + 24 * 3600
                 log(f'@{handle}: чаты — ограничение Telegram ({type(exc).__name__}), выгрузка остановлена на сутки')
 
+    async def visible(self, client, cid, chash):
+        """Виден ли список участников — по карточке чата, без вступления.
+        True/False; None — карточку получить не удалось (тогда проверит первая страница участников)."""
+        try:
+            full = (await client(functions.channels.GetFullChannelRequest(types.InputChannel(cid, chash)))).full_chat
+        except errors.FloodWaitError:
+            raise
+        except errors.RPCError:
+            return None
+        if getattr(full, 'participants_hidden', False):
+            return False
+        return bool(getattr(full, 'can_view_participants', True))
+
     async def join(self, handle, uid, client, chat, row, can_join=True):
         g = self.g
         if row['cid'] is None:
@@ -173,13 +187,18 @@ class Chats:
                 if not ent.megagroup:
                     self.save(handle, chat, status='не группа')
                     return
-                self.save(handle, chat, status='вступили', cid=ent.id, chash=ent.access_hash)
-                log(f'@{handle}: @{chat} найден среди ваших чатов (вступили с телефона)')
+                vis = await self.visible(client, ent.id, ent.access_hash)
+                status = 'по сообщениям' if vis is False else 'вступили'
+                self.save(handle, chat, status=status, cid=ent.id, chash=ent.access_hash)
+                log(f'@{handle}: @{chat} найден среди ваших чатов (вступили с телефона)'
+                    + (' — участники скрыты, беру авторов сообщений' if vis is False else ''))
                 await self.quiet(client, ent.id, ent.access_hash)
                 return
-            if not can_join or g.resolves_left(uid, handle) <= 0:
+            probes = PROBE_DAY // (2 if g.fresh(handle) else 1)
+            if not can_join or self.today(handle).get('probes', 0) >= probes or g.resolves_left(uid, handle) <= 0:
                 return
             g.spend_resolve(uid)
+            self.count(handle, probes=1)
             try:
                 ent = await client.get_entity('@' + chat)
             except (ValueError, errors.UsernameInvalidError, errors.UsernameNotOccupiedError):
@@ -191,10 +210,16 @@ class Chats:
                 log(f'@{handle}: @{chat} — канал, а не чат, пропущен')
                 return
             row.update(cid=ent.id, chash=ent.access_hash)
+            self.save(handle, chat, status='ждёт', cid=ent.id, chash=ent.access_hash)   # поиск не пропадёт при паузе
             if not ent.left:
-                self.save(handle, chat, status='вступили', cid=ent.id, chash=ent.access_hash)
+                vis = await self.visible(client, ent.id, ent.access_hash)
+                self.save(handle, chat, status='по сообщениям' if vis is False else 'вступили')
                 return
         if not can_join:
+            return
+        if await self.visible(client, row['cid'], row['chash']) is False:
+            self.save(handle, chat, status='участники скрыты')
+            log(f'@{handle}: в @{chat} список участников скрыт — не вступаем, следующий чат')
             return
         peer = types.InputChannel(row['cid'], row['chash'])
         try:
