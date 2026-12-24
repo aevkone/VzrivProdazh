@@ -1,0 +1,258 @@
+"""Люди из открытых чатов предпринимателей — сразу в расписание, без поиска по @имени.
+
+Владелец утверждает список чатов: файл chats.txt в папке данных (не в репозитории),
+строки «@имя_чата» или ссылки t.me/имя. Утверждение чата = одобрение его участников
+(правило «незнакомые только после одобрения владельца»).
+
+Рабочий аккаунт медленно вступает в чат (без сообщений, уведомления выключены, чат в архиве),
+затем читает список участников страницами по 200. Берём только живых людей с @именем
+и активными историями прямо сейчас, без ботов, исключений и тех, кто уже в работе.
+Участник сохраняется вместе с ключом доступа (user_peers), поэтому визит к нему не тратит
+дневной лимит поиска по @имени. Человек закреплён за аккаунтом, который его выгрузил.
+
+Медленно: одно действие Telegram за цикл (вступление или одна страница), дневные лимиты
+на вступления и новых людей, в первые трое суток после входа — вдвое меньше.
+"""
+import json
+import re
+import time
+from datetime import datetime
+
+from telethon import errors, functions, types
+
+from growth import VISITS, data_dir, username
+from candidates import OWNER
+
+
+def log(message):
+    print(time.strftime('%d.%m %H:%M:%S ') + message, flush=True)
+
+CHATS_EVERY = 15 * 60        # одно действие на аккаунт раз в 15 минут
+JOIN_DAY = 4                 # вступлений в день (свежий аккаунт — вдвое меньше)
+PEOPLE_DAY = 250             # новых людей в день (свежий аккаунт — вдвое меньше)
+PAGE = 200
+MAX_OFFSET = 10000
+SOURCE = 'чат'
+LINK = re.compile(r'(?:https?://)?(?:t\.me/|telegram\.me/)?@?([A-Za-z][A-Za-z0-9_]{3,31})/?$')
+
+
+def approved_chats():
+    """Чаты из chats.txt по порядку; # — комментарий."""
+    path = data_dir() / 'chats.txt'
+    if not path.exists():
+        return []
+    out = []
+    for line in path.read_text('utf-8').splitlines():
+        line = line.split('#', 1)[0].strip()
+        m = LINK.fullmatch(line.split()[0]) if line else None
+        if m and m[1].lower() not in out:
+            out.append(m[1].lower())
+    return out
+
+
+def has_stories(user):
+    return user.stories_max_id is not None and not user.stories_unavailable
+
+
+class Chats:
+    def __init__(self, gateway):
+        self.g = gateway
+        self.db = gateway.ledger.db
+        self.block = {}       # аккаунт → время, до которого выгрузка отложена (ограничение Telegram)
+        self.last = {}
+        with self.db:
+            self.db.execute('CREATE TABLE IF NOT EXISTS chat_harvest(handle TEXT, chat TEXT, status TEXT, cid INTEGER, '
+                            'chash INTEGER, offset INTEGER, taken INTEGER, seen INTEGER, at INTEGER, '
+                            'PRIMARY KEY(handle, chat))')
+
+    # --- дневные лимиты
+    def today(self, handle):
+        day = datetime.now().strftime('%Y-%m-%d')
+        raw = json.loads(self.g.discovery.get(f'chats_day:{handle}') or '{}')
+        return raw if raw.get('day') == day else dict(day=day, joins=0, people=0)
+
+    def count(self, handle, **inc):
+        d = self.today(handle)
+        for k, v in inc.items():
+            d[k] = d.get(k, 0) + v
+        self.g.discovery.put(f'chats_day:{handle}', json.dumps(d))
+
+    def caps(self, handle):
+        k = 2 if self.g.fresh(handle) else 1
+        return JOIN_DAY // k, PEOPLE_DAY // k
+
+    def rows(self, handle):
+        return {r[0]: dict(status=r[1], cid=r[2], chash=r[3], offset=r[4] or 0, taken=r[5] or 0, seen=r[6] or 0)
+                for r in self.db.execute('SELECT chat,status,cid,chash,offset,taken,seen FROM chat_harvest WHERE handle=?',
+                                         (handle,))}
+
+    def save(self, handle, chat, **kw):
+        row = self.rows(handle).get(chat, dict(status='ждёт', cid=None, chash=None, offset=0, taken=0, seen=0))
+        row.update(kw)
+        with self.db:
+            self.db.execute('INSERT OR REPLACE INTO chat_harvest VALUES(?,?,?,?,?,?,?,?,?)',
+                            (handle, chat, row['status'], row['cid'], row['chash'], row['offset'], row['taken'],
+                             row['seen'], int(time.time())))
+
+    def view(self):
+        out = []
+        for h, c, s, o, t, seen, at in self.db.execute(
+                'SELECT handle,chat,status,offset,taken,seen,at FROM chat_harvest ORDER BY at DESC'):
+            out.append(dict(handle=h, chat=c, status=s, read=o, taken=t, seen=seen, at=at))
+        days = {h: self.today(h) for h in self.g.clients}
+        return dict(chats=out, approved=approved_chats(), today=days)
+
+    def skip(self, uid):
+        """Кого не брать: уже в работе или закреплены, исключения, скрытые истории, уже известные кандидаты."""
+        names = self.g.candidates.known()
+        names |= {r[0] for r in self.db.execute('SELECT author FROM candidates')}
+        names |= {r[0] for r in self.db.execute('SELECT author FROM user_peers WHERE owner=?', (uid,))}
+        try:
+            names |= {r[0] for r in self.db.execute('SELECT name FROM story_hidden')}
+        except Exception:
+            pass
+        return names
+
+    # --- одно действие за цикл
+    async def step(self, handle):
+        g = self.g
+        now = time.time()
+        if (handle not in g.clients or not g.ready(handle) or g.read_blocked() or self.block.get(handle, 0) > now
+                or now - self.last.get(handle, 0) < CHATS_EVERY - 5):
+            return
+        chats = approved_chats()
+        if not chats:
+            return
+        joins, people = self.caps(handle)
+        day = self.today(handle)
+        if day['people'] >= people:
+            return
+        rows = self.rows(handle)
+        chat = next((c for c in chats if rows.get(c, {}).get('status', 'ждёт') in ('ждёт', 'вступили')), None)
+        if chat is None:
+            return
+        row = rows.get(chat, dict(status='ждёт', cid=None, chash=None, offset=0, taken=0, seen=0))
+        if row['status'] == 'ждёт' and day['joins'] >= joins:
+            return
+        uid, client = g.clients[handle]
+        self.last[handle] = now
+        async with g.lock:
+            if not g.ready(handle):
+                return
+            try:
+                if row['status'] == 'ждёт':
+                    await self.join(handle, uid, client, chat, row)
+                else:
+                    await self.page(handle, uid, client, chat, row, people - day['people'])
+            except errors.FloodWaitError as exc:
+                self.block[handle] = now + exc.seconds + 300
+                if row['cid'] is None:
+                    g.spend_resolve(uid, blocked=int(now) + exc.seconds + 300)
+                log(f'@{handle}: чаты — Telegram просит паузу {exc.seconds} с, выгрузка отложена')
+            except (errors.PeerFloodError, errors.ChannelsTooMuchError) as exc:
+                self.block[handle] = now + 24 * 3600
+                log(f'@{handle}: чаты — ограничение Telegram ({type(exc).__name__}), выгрузка остановлена на сутки')
+
+    async def join(self, handle, uid, client, chat, row):
+        g = self.g
+        if row['cid'] is None:
+            if g.resolves_left(uid, handle) <= 0:
+                return
+            g.spend_resolve(uid)
+            try:
+                ent = await client.get_entity('@' + chat)
+            except (ValueError, errors.UsernameInvalidError, errors.UsernameNotOccupiedError):
+                self.save(handle, chat, status='нет такого чата')
+                log(f'@{handle}: чат @{chat} не найден, пропущен')
+                return
+            if not isinstance(ent, types.Channel) or not ent.megagroup:
+                self.save(handle, chat, status='не группа')
+                log(f'@{handle}: @{chat} — канал, а не чат, пропущен')
+                return
+            row.update(cid=ent.id, chash=ent.access_hash)
+            if not ent.left:
+                self.save(handle, chat, status='вступили', cid=ent.id, chash=ent.access_hash)
+                return
+        peer = types.InputChannel(row['cid'], row['chash'])
+        try:
+            await client(functions.channels.JoinChannelRequest(peer))
+        except errors.InviteRequestSentError:
+            self.save(handle, chat, status='заявка отправлена', cid=row['cid'], chash=row['chash'])
+            self.count(handle, joins=1)
+            log(f'@{handle}: в @{chat} вступление по заявке — ждём одобрения админа, чат пропущен')
+            return
+        except (errors.ChannelPrivateError, errors.ChannelInvalidError, errors.ChannelPublicGroupNaError) as exc:
+            self.save(handle, chat, status='закрыт', cid=row['cid'], chash=row['chash'])
+            log(f'@{handle}: @{chat} недоступен ({type(exc).__name__}), пропущен')
+            return
+        self.count(handle, joins=1)
+        self.save(handle, chat, status='вступили', cid=row['cid'], chash=row['chash'])
+        log(f'@{handle}: вступили в @{chat}')
+        # Тишина для владельца: уведомления выключены, чат в архиве. Сбой здесь не мешает выгрузке.
+        try:
+            await client(functions.account.UpdateNotifySettingsRequest(
+                types.InputNotifyPeer(types.InputPeerChannel(row['cid'], row['chash'])),
+                types.InputPeerNotifySettings(mute_until=2 ** 31 - 1)))
+            await client(functions.folders.EditPeerFoldersRequest(
+                [types.InputFolderPeer(types.InputPeerChannel(row['cid'], row['chash']), folder_id=1)]))
+        except errors.RPCError:
+            pass
+
+    async def page(self, handle, uid, client, chat, row, room):
+        g = self.g
+        peer = types.InputChannel(row['cid'], row['chash'])
+        try:
+            res = await client(functions.channels.GetParticipantsRequest(
+                peer, types.ChannelParticipantsRecent(), row['offset'], PAGE, hash=0))
+        except (errors.ChatAdminRequiredError, errors.ChannelPrivateError, errors.ChannelInvalidError) as exc:
+            self.save(handle, chat, status='участники скрыты')
+            log(f'@{handle}: в @{chat} список участников скрыт ({type(exc).__name__}), чат пропущен')
+            return
+        users = [u for u in getattr(res, 'users', []) if isinstance(u, types.User)]
+        skip = self.skip(uid)
+        fresh = []
+        for u in users:
+            name = username(u)
+            if (not name or name in skip or u.bot or u.deleted or u.is_self or u.scam or u.fake or u.support
+                    or u.access_hash is None or not has_stories(u)):
+                continue
+            fresh.append((name, u))
+            skip.add(name)
+        fresh = fresh[:room]
+        offset = row['offset'] + len(res.participants) if users else row['offset']
+        done = not res.participants or offset >= MAX_OFFSET or offset >= (res.count or 0)
+        self.add(handle, uid, chat, fresh)
+        self.count(handle, people=len(fresh))
+        self.save(handle, chat, status='готово' if done else 'вступили', offset=offset,
+                  taken=row['taken'] + len(fresh), seen=row['seen'] + len(users))
+        log(f'@{handle}: @{chat} — прочитано {offset} из {res.count}, взято с историями {len(fresh)}'
+              + (' · чат пройден' if done else ''))
+
+    def add(self, handle, uid, chat, fresh):
+        """В расписание «Из поиска» (found), с ключом доступа — без поиска по @имени."""
+        if not fresh:
+            return
+        g = self.g
+        now = int(time.time())
+        job = g.jobs.get(OWNER)
+        if job is None:
+            job = g.jobs[OWNER] = dict(handle='*', authors={}, fallback='🔥', status='Ожидает проверки')
+        with self.db:
+            for name, u in fresh:
+                self.db.execute('INSERT OR REPLACE INTO user_peers VALUES(?,?,?,?)', (name, uid, u.id, u.access_hash))
+                self.db.execute('INSERT OR IGNORE INTO candidates VALUES(?,?,?,?,?,?)',
+                                (name, SOURCE, '@' + chat, now, 'approved', now))
+        for name, _ in fresh:
+            g.bind(name, handle)
+            job['authors'].setdefault(name, now)
+        g.persist(OWNER)
+
+    async def loop(self):
+        import asyncio
+        while True:
+            for handle in list(self.g.clients):
+                try:
+                    await self.step(handle)
+                except (errors.RPCError, OSError, asyncio.TimeoutError) as exc:
+                    self.log(f'@{handle}: чаты — ошибка {type(exc).__name__}, повтор позже')
+            await asyncio.sleep(60)

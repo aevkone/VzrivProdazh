@@ -5,6 +5,7 @@ from discovery import Discovery
 from pipeline import Pipeline
 from warm import Warm, exclusions
 from candidates import Candidates
+from chats import Chats
 import random
 from growth import (Ledger, Problem, VISITS, NAME, EMOJI, active_stories, suggestion, username,
                     match_contacts, search_public, data_dir, RECHECK)
@@ -140,6 +141,7 @@ class Gateway:
         self.assign=dict(db.execute('SELECT author,handle FROM assignments'))
         self.warm=Warm(self)
         self.candidates=Candidates(self)
+        self.chats=Chats(self)
         with db:
             db.execute('CREATE TABLE IF NOT EXISTS resolve_budget(uid INTEGER PRIMARY KEY, day TEXT, n INTEGER, blocked INTEGER)')
             cols={r[1] for r in db.execute('PRAGMA table_info(resolve_budget)')}
@@ -688,6 +690,8 @@ class Gateway:
             with self.ledger.db:
                 self.ledger.db.execute('DELETE FROM jobs WHERE owner=?',(data.get('owner'),))
             return {'stopped':True}
+        if action=='chats':
+            return self.chats.view()
         if action=='candidates':
             return self.candidates.view()
         if action in ('candidates-approve','candidates-reject'):
@@ -1227,7 +1231,8 @@ async def serve(g,server,stop=None):
     if not g.managed:
         loops.extend([('worker',g.worker,()),('discovery',g.discovery.loop,(g,CHANNEL)),('warm',g.warm.loop,()),
                       ('subscribers',g.subscribers_loop,()),('stories',g.scan_loop,()),
-                      ('sessions',g.sessions_loop,()),('hide',g.hide_loop,())])
+                      ('sessions',g.sessions_loop,()),('hide',g.hide_loop,()),
+                      ('chats',g.chats.loop,())])
     for handle in g.clients:
         g.register(handle)
     g.restore_jobs()

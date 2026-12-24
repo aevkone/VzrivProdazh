@@ -1,0 +1,129 @@
+"""Модельная проверка выгрузки людей из чатов: медленно, только с историями, без поиска по @имени."""
+import asyncio, os, sys, tempfile, time
+from pathlib import Path
+
+TMP = Path(tempfile.mkdtemp())
+os.environ['VZRIV_DATA'] = str(TMP)
+sys.path.insert(0, sys.argv[1])
+import gateway as gw
+import chats as ch
+gw.RESOLVE_SPREAD = 0
+from growth import Ledger
+from telethon import types, functions, errors
+
+
+def ok(c, m):
+    print(('OK   ' if c else 'FAIL ') + m)
+    if not c:
+        sys.exit(1)
+
+
+def person(i, name, stories=True, **kw):
+    return types.User(id=1000 + i, username=name, access_hash=500 + i,
+                      stories_max_id=types.RecentStory(max_id=3) if stories else None, **kw)
+
+
+class Fake:
+    def __init__(self):
+        self.calls = []; self.flood = None; self.hidden = set()
+        self.members = [person(0, 'biz_anna'), person(1, 'biz_boris', stories=False), person(2, 'shop_bot', bot=True),
+                        person(3, 'hidden_one'), person(4, None), person(5, 'biz_vera'), person(6, 'biz_gleb')]
+
+    def is_connected(self): return True
+
+    async def get_me(self): return types.User(id=1, username='main_acc', access_hash=1)
+
+    async def get_entity(self, x):
+        if isinstance(x, types.InputPeerUser):
+            return next(u for u in self.members if u.id == x.user_id and u.access_hash == x.access_hash)
+        self.calls.append(('resolve', x))
+        if x == '@news_channel':
+            return types.Channel(id=77, title='n', photo=types.ChatPhotoEmpty(), date=None, access_hash=9, broadcast=True)
+        if x == '@gone_chat':
+            raise errors.UsernameNotOccupiedError(request=None)
+        return types.Channel(id=55, title='b', photo=types.ChatPhotoEmpty(), date=None, access_hash=8, megagroup=True, left=True)
+
+    async def __call__(self, req):
+        if self.flood:
+            raise self.flood
+        self.calls.append(type(req).__name__)
+        if isinstance(req, functions.channels.GetParticipantsRequest):
+            ok(req.limit == ch.PAGE, 'страница по 200')
+            part = self.members[req.offset:req.offset + 4]
+            return types.channels.ChannelParticipants(
+                count=len(self.members), participants=[types.ChannelParticipant(user_id=u.id, date=None) for u in part],
+                chats=[], users=part)
+        return True
+
+
+async def main():
+    (TMP / 'exclusions.txt').write_text('@hidden_one\n', 'utf-8')
+    (TMP / 'chats.txt').write_text('# утверждено\n@gone_chat\nhttps://t.me/news_channel\nt.me/Biz_Chat\n', 'utf-8')
+    ok(ch.approved_chats() == ['gone_chat', 'news_channel', 'biz_chat'], 'список чатов читается из ссылок и @имён')
+    g = gw.Gateway(Ledger(str(TMP / 'a.sqlite3')))
+    c = Fake()
+    g.clients = {'main_acc': (1, c)}
+    g.register('main_acc')
+    with g.ledger.db:
+        g.ledger.db.execute('UPDATE accounts SET added=0')
+    ok(g.chats.caps('main_acc') == (ch.JOIN_DAY, ch.PEOPLE_DAY), 'обычные лимиты')
+    g.mark_login('main_acc')
+    ok(g.chats.caps('main_acc') == (ch.JOIN_DAY // 2, ch.PEOPLE_DAY // 2), 'после входа — вдвое меньше')
+
+    async def run():
+        g.chats.last.clear()
+        await g.chats.step('main_acc')
+
+    await run()
+    ok(g.chats.rows('main_acc')['gone_chat']['status'] == 'нет такого чата', 'несуществующий чат пропущен')
+    await run()
+    ok(g.chats.rows('main_acc')['news_channel']['status'] == 'не группа', 'канал не трогаем')
+    ok('JoinChannelRequest' not in c.calls, 'в каналы не вступаем')
+    await run()
+    rows = g.chats.rows('main_acc')
+    ok(rows['biz_chat']['status'] == 'вступили', 'вступили в чат')
+    ok(c.calls.count('JoinChannelRequest') == 1 and 'UpdateNotifySettingsRequest' in c.calls, 'одно вступление, уведомления выключены')
+    ok(g.chats.today('main_acc')['joins'] == 1, 'вступление засчитано в дневной лимит')
+
+    # Без перерыва второй шаг не делается.
+    n = len(c.calls)
+    await g.chats.step('main_acc')
+    ok(len(c.calls) == n, 'не чаще одного действия за цикл')
+
+    await run()
+    peers = dict(g.ledger.db.execute('SELECT author,hash FROM user_peers WHERE owner=1'))
+    ok(set(peers) == {'biz_anna'}, 'взят только живой человек с историями (не бот, не исключение, без @имени — нет)')
+    await run()
+    peers = dict(g.ledger.db.execute('SELECT author,hash FROM user_peers WHERE owner=1'))
+    ok(set(peers) == {'biz_anna', 'biz_vera', 'biz_gleb'} and peers['biz_vera'] == 505, 'вторая страница, ключ доступа сохранён')
+    ok(g.chats.rows('main_acc')['biz_chat']['status'] == 'готово', 'чат пройден до конца')
+    ok(set(g.jobs['found']['authors']) == {'biz_anna', 'biz_vera', 'biz_gleb'}, 'люди в расписании «Из поиска»')
+    ok(all(g.assign[n] == 'main_acc' for n in peers), 'закреплены за выгрузившим аккаунтом')
+    used = g.resolve_state(1)[1]
+    ok(used == 3, 'поиск по @имени потрачен только на три чата, не на людей')
+
+    # Визит к человеку из чата не тратит поиск.
+    p = await g.person(c, 'biz_vera', 1)
+    ok(p.id == 1005 and g.resolve_state(1)[1] == used, 'визит без поиска по @имени')
+
+    # Повторно тех же людей не берём; ограничение Telegram откладывает выгрузку, аккаунт не на паузе.
+    (TMP / 'chats.txt').write_text('@second_chat\n', 'utf-8')
+    c.flood = errors.FloodWaitError(request=None, capture=900)
+    await run()
+    ok(g.chats.block['main_acc'] > time.time() + 900 and 'main_acc' not in g.paused, 'пауза только у выгрузки')
+    c.flood = None
+    await run()
+    ok(g.chats.rows('main_acc').get('second_chat', {}).get('status', 'ждёт') == 'ждёт', 'во время паузы ничего не делаем')
+    g.chats.block.clear()
+    await run(); await run(); await run()
+    ok(g.chats.rows('main_acc')['second_chat']['taken'] == 0, 'уже взятых людей повторно не берём')
+
+    # Дневной лимит людей.
+    g.chats.count('main_acc', people=10 ** 6)
+    n = len(c.calls)
+    await run()
+    ok(len(c.calls) == n, 'дневной лимит людей останавливает выгрузку')
+    print('ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ: выгрузка из чатов')
+
+
+asyncio.run(main())
