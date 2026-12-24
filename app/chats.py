@@ -360,7 +360,7 @@ class Chats:
         log(f'@{handle}: @{chat} — прочитано {offset} из {res.count}, взято {len(fresh)} (с историями сейчас {sum(has_stories(u) for _, u in fresh)})'
               + (f' · отсеяно: {self.why}' if self.why else '') + (' · чат пройден' if done else ''))
 
-    def pick(self, users, skip):
+    def pick(self, users, skip, active=()):
         fresh = []
         why = {}
         for u in users:
@@ -373,7 +373,7 @@ class Chats:
                 reason = 'боты и служебные'
             elif u.min or u.access_hash is None:
                 reason = 'нет ключа доступа'
-            elif u.stories_unavailable or not (recent(u) or has_stories(u)):
+            elif u.stories_unavailable or not (recent(u) or has_stories(u) or u.id in active):
                 reason = 'давно не заходили'
             else:
                 fresh.append((name, u))
@@ -396,7 +396,10 @@ class Chats:
         recent = [m for m in msgs if m.date.timestamp() >= cutoff]
         authors = {m.from_id.user_id for m in recent if isinstance(getattr(m, 'from_id', None), types.PeerUser)}
         users = [u for u in res.users if isinstance(u, types.User) and u.id in authors]
-        fresh = self.pick(users, self.skip(uid))[:room]
+        month = time.time() - SEEN_DAYS * 86400
+        active = {m.from_id.user_id for m in recent if m.date.timestamp() >= month
+                  and isinstance(getattr(m, 'from_id', None), types.PeerUser)}   # писал в чат за месяц = заходил
+        fresh = self.pick(users, self.skip(uid), active)[:room]
         seen = row['seen'] + len(msgs)
         offset = min((m.id for m in msgs), default=row['offset'])
         done = not msgs or len(recent) < len(msgs) or seen >= HISTORY_MAX

@@ -74,11 +74,14 @@ class Fake:
             from datetime import datetime, timezone, timedelta
             now = datetime.now(timezone.utc)
             authors = [person(20, 'talk_ira'), person(21, 'talk_oleg', stories=False), person(22, 'year_post'),
+                       person(24, 'just_wrote', stories=False),
                        person(23, 'ancient_post')]
             if req.offset_id:
                 return types.messages.ChannelMessages(pts=1, count=3, messages=[], chats=[], users=[], topics=[])
             msgs = [types.Message(id=300, peer_id=types.PeerChannel(66), date=now, message='a', from_id=types.PeerUser(1020)),
-                    types.Message(id=299, peer_id=types.PeerChannel(66), date=now, message='b', from_id=types.PeerUser(1021)),
+                    types.Message(id=299, peer_id=types.PeerChannel(66), date=now - timedelta(days=60), message='b',
+                                  from_id=types.PeerUser(1021)),
+                    types.Message(id=298, peer_id=types.PeerChannel(66), date=now, message='e', from_id=types.PeerUser(1024)),
                     types.Message(id=100, peer_id=types.PeerChannel(66), date=now - timedelta(days=200), message='c',
                                   from_id=types.PeerUser(1022)),
                     types.Message(id=50, peer_id=types.PeerChannel(66), date=now - timedelta(days=400), message='d',
@@ -184,6 +187,7 @@ async def main():
     peers = {a for (a,) in g.ledger.db.execute('SELECT author FROM user_peers')}
     ok('talk_ira' in peers and 'year_post' in peers and 'talk_oleg' not in peers and 'ancient_post' not in peers,
        'авторы за год взяты; без статуса и старше года — нет')
+    ok('just_wrote' in peers, 'писал в чат за месяц — считается заходившим, даже без статуса')
     ok(r['status'] == 'готово', 'дошли до сообщений старше года — чат пройден')
     ok('ReadHistoryRequest' not in c.calls, 'сообщения не отмечаются прочитанными')
     # Поиск новых чатов: когда запас мал — ищем штатным поиском, без лимита поиска по @имени.
