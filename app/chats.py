@@ -59,6 +59,18 @@ QUERIES = (
     'психологи чат', 'коучи чат', 'фитнес бизнес', 'бьюти бизнес', 'ресторанный бизнес', 'строительный бизнес',
     'юристы предприниматели', 'бухгалтеры предприниматели', 'риелторы чат', 'врачи частная практика',
 )
+# Каналы с комментариями: комментаторы — активные читатели. Группа комментариев читается без вступления.
+CHANNEL_MIN = 1000            # бизнес-каналы из общего поиска
+TOPIC_MIN = 300               # тематические каналы (родословная, подарки) — нишевые, бывают небольшими
+POSTS_EVERY = 3 * 3600        # поиск публичных постов: только бесплатные запросы, не чаще раза в 3 часа
+RECOMMEND_EVERY = 2 * 3600    # «похожие каналы» от Telegram
+CHANNELS_LOW = 10
+TOPICS = (
+    'родословная', 'генеалогия', 'семейное древо', 'родословное древо', 'история семьи', 'мои предки',
+    'поиск предков', 'архив предки', 'метрические книги', 'ревизские сказки', 'происхождение фамилии',
+    'история рода', 'семейная история', 'подарок на юбилей', 'подарок родителям', 'подарок на годовщину свадьбы',
+    'семейные ценности', 'наследие семьи',
+)
 # Не наша аудитория или спам-чаты: по названию.
 STOP = re.compile(r'крипт|crypto|btc|ставк|казино|casino|бетт|арбитраж трафик|ваканси|подработ|работа |знакомств|18\+|'
                   r'взаимн|пиар|барахол|объявлен|такси|доставк|wildberries|\bwb\b|ozon|селлер|маркетплейс|'
@@ -104,6 +116,7 @@ class Chats:
         self.last = {}
         self.pace_base = 60      # обычный темп; служба передаёт свой PACE
         self.why = ''
+        self.flip = {}
         self.dialogs = {}
         self.dialogs_at = {}
         with self.db:
@@ -112,6 +125,8 @@ class Chats:
                             'PRIMARY KEY(handle, chat))')
             self.db.execute('CREATE TABLE IF NOT EXISTS chat_pool(handle TEXT, chat TEXT, title TEXT, members INTEGER, '
                             'query TEXT, cid INTEGER, chash INTEGER, added INTEGER, PRIMARY KEY(handle, chat))')
+            self.db.execute('CREATE TABLE IF NOT EXISTS channel_pool(handle TEXT, cid INTEGER, chash INTEGER, name TEXT, '
+                            'title TEXT, members INTEGER, source TEXT, status TEXT, added INTEGER, PRIMARY KEY(handle, cid))')
 
     # --- дневные лимиты
     def today(self, handle):
@@ -185,8 +200,6 @@ class Chats:
             return
         pool = self.pool(handle)
         chats = approved_chats() + [c for c in pool if c not in approved_chats()]
-        if not chats:
-            return
         joins, people = self.caps(handle)
         day = self.today(handle)
         if day['people'] >= people:
@@ -206,7 +219,24 @@ class Chats:
         can_probe = can_join and day.get('probes', 0) < probes and g.resolves_left(uid, handle) > 0
         # Чат из очереди берём, только если сегодня с ним можно что-то сделать; иначе — чтение сообщений.
         ready = [c for c in waiting if c not in mine and can_join and (rows.get(c, {}).get('cid') or can_probe)]
-        chat = next(iter(joined + mine + ready + slow), None)
+        comments = [c for c, r in rows.items() if r.get('status') == 'комментарии']
+        # Открыть новый канал, когда читать нечего; при очереди чатов — через шаг (чаты и каналы по очереди).
+        channel = None
+        if not (joined or mine or comments):
+            self.flip[handle] = not self.flip.get(handle, False)
+            if not ready or self.flip[handle]:
+                channel = self.next_channel(handle)
+        chat = next(iter(joined + mine + comments + ready + slow), None)
+        if channel is not None:
+            self.last[handle] = now
+            async with g.lock:
+                if g.ready(handle):
+                    try:
+                        await self.open_channel(handle, client, channel)
+                    except errors.FloodWaitError as exc:
+                        self.block[handle] = now + exc.seconds + 300
+                        log(f'@{handle}: каналы — Telegram просит паузу {exc.seconds} с')
+            return
         if chat is None:
             return
         row = rows.get(chat, dict(status='ждёт', cid=None, chash=None, offset=0, taken=0, seen=0))
@@ -217,7 +247,7 @@ class Chats:
             try:
                 if row['status'] == 'ждёт':
                     await self.join(handle, uid, client, chat, row, can_join)
-                elif row['status'] == 'по сообщениям':
+                elif row['status'] in ('по сообщениям', 'комментарии'):
                     await self.history(handle, uid, client, chat, row, people - day['people'])
                 else:
                     await self.page(handle, uid, client, chat, row, people - day['people'])
@@ -388,14 +418,20 @@ class Chats:
         """Скрытые участники: авторы сообщений за последний год, от новых к старым, по 100 сообщений.
         Сообщения не отмечаются прочитанными."""
         peer = types.InputPeerChannel(row['cid'], row['chash'])
-        res = await client(functions.messages.GetHistoryRequest(
-            peer, offset_id=row['offset'] or 0, offset_date=None, add_offset=0, limit=HISTORY_PAGE,
-            max_id=0, min_id=0, hash=0))
+        try:
+            res = await client(functions.messages.GetHistoryRequest(
+                peer, offset_id=row['offset'] or 0, offset_date=None, add_offset=0, limit=HISTORY_PAGE,
+                max_id=0, min_id=0, hash=0))
+        except (errors.ChannelPrivateError, errors.ChannelInvalidError, errors.ChatAdminRequiredError) as exc:
+            self.save(handle, chat, status='закрыт')
+            log(f'@{handle}: {self.label(chat)} недоступен ({type(exc).__name__}), пропущен')
+            return
         msgs = [m for m in res.messages if getattr(m, 'date', None)]
         cutoff = time.time() - HISTORY_DAYS * 86400
         recent = [m for m in msgs if m.date.timestamp() >= cutoff]
         authors = {m.from_id.user_id for m in recent if isinstance(getattr(m, 'from_id', None), types.PeerUser)}
-        users = [u for u in res.users if isinstance(u, types.User) and u.id in authors]
+        users = await self.full_users(client, peer, recent, [u for u in res.users if isinstance(u, types.User)
+                                                              and u.id in authors])
         month = time.time() - SEEN_DAYS * 86400
         active = {m.from_id.user_id for m in recent if m.date.timestamp() >= month
                   and isinstance(getattr(m, 'from_id', None), types.PeerUser)}   # писал в чат за месяц = заходил
@@ -405,9 +441,9 @@ class Chats:
         done = not msgs or len(recent) < len(msgs) or seen >= HISTORY_MAX
         self.add(handle, uid, chat, fresh)
         self.count(handle, people=len(fresh))
-        self.save(handle, chat, status='готово' if done else 'по сообщениям', offset=offset,
+        self.save(handle, chat, status='готово' if done else row['status'], offset=offset,
                   taken=row['taken'] + len(fresh), seen=seen)
-        log(f'@{handle}: @{chat} — сообщений просмотрено {seen}, авторов {len(users)}, взято {len(fresh)} (с историями сейчас {sum(has_stories(u) for _, u in fresh)})'
+        log(f'@{handle}: {self.label(chat)} — сообщений просмотрено {seen}, авторов {len(users)}, взято {len(fresh)} (с историями сейчас {sum(has_stories(u) for _, u in fresh)})'
             + (f' · отсеяно: {self.why}' if self.why else '') + (' · чат пройден' if done else ''))
 
     def add(self, handle, uid, chat, fresh):
@@ -474,6 +510,7 @@ class Chats:
                 g.discovery.put(f'chats_calm:{handle}', str(now))
                 log(f'@{handle}: поиск чатов — Telegram просит паузу {exc.seconds} с')
                 return
+        chans = self.add_channels(handle, getattr(res, 'chats', []), 'поиск', CHANNEL_MIN)
         known = self.known_chats(handle)
         added = []
         with self.db:
@@ -489,7 +526,137 @@ class Chats:
                 known.add(name)
                 added.append(f'@{name} ({ch.participants_count})')
         log(f'@{handle}: поиск чатов «{query}» — новых {len(added)}' + (': ' + ', '.join(added[:8]) if added else '')
-            + f' · в запасе {self.pending(handle)}')
+            + f' · в запасе {self.pending(handle)}' + (f' · каналов +{len(chans)}' if chans else ''))
+
+    @staticmethod
+    def label(chat):
+        return f'комментарии канала {chat[2:]}' if chat.startswith('c:') else '@' + chat
+
+    async def full_users(self, client, peer, msgs, users):
+        """Авторы из чужого чата приходят «урезанными» (без годного ключа доступа). Полные данные —
+        одним запросом на 100 человек по ссылке «автор этого сообщения»."""
+        out = [u for u in users if not u.min]
+        mins = {u.id for u in users if u.min}
+        refs, seen = [], set()
+        for m in msgs:
+            uid = getattr(getattr(m, 'from_id', None), 'user_id', None)
+            if uid in mins and uid not in seen:
+                seen.add(uid)
+                refs.append(types.InputUserFromMessage(peer, m.id, uid))
+        for i in range(0, len(refs), 100):
+            try:
+                got = await client(functions.users.GetUsersRequest(refs[i:i + 100]))
+            except errors.FloodWaitError:
+                raise
+            except errors.RPCError:
+                continue
+            out += [u for u in got if isinstance(u, types.User) and not u.min]
+        return out
+
+    # --- Каналы: группа комментариев → комментаторы.
+    def add_channels(self, handle, chans, source, minimum):
+        known = {r[0] for r in self.db.execute('SELECT cid FROM channel_pool')}
+        added = []
+        with self.db:
+            for ch in chans:
+                if (not isinstance(ch, types.Channel) or not ch.broadcast or ch.id in known or ch.access_hash is None
+                        or (ch.participants_count or 0) < minimum or STOP.search(ch.title or '')
+                        or STOP.search(ch.username or '')):
+                    continue
+                self.db.execute('INSERT OR IGNORE INTO channel_pool VALUES(?,?,?,?,?,?,?,?,?)',
+                                (handle, ch.id, ch.access_hash, (ch.username or '').lower(), (ch.title or '')[:120],
+                                 ch.participants_count, source, 'новый', int(time.time())))
+                known.add(ch.id)
+                added.append(ch.username and '@' + ch.username or ch.title)
+        return added
+
+    def channels_left(self, handle):
+        return self.db.execute("SELECT COUNT(*) FROM channel_pool WHERE handle=? AND status='новый'", (handle,)).fetchone()[0]
+
+    def next_channel(self, handle):
+        row = self.db.execute("SELECT cid,chash,name,title FROM channel_pool WHERE handle=? AND status='новый' "
+                              "ORDER BY source='тема' DESC, members DESC LIMIT 1", (handle,)).fetchone()
+        return row
+
+    async def open_channel(self, handle, client, channel):
+        cid, chash, name, title = channel
+        label = '@' + name if name else title
+        try:
+            full = await client(functions.channels.GetFullChannelRequest(types.InputChannel(cid, chash)))
+        except errors.FloodWaitError:
+            raise
+        except errors.RPCError as exc:
+            self._channel_status(handle, cid, 'недоступен')
+            log(f'@{handle}: канал {label} недоступен ({type(exc).__name__})')
+            return
+        linked = getattr(full.full_chat, 'linked_chat_id', None)
+        group = next((c for c in full.chats if isinstance(c, types.Channel) and c.id == linked), None)
+        if not linked or group is None or group.access_hash is None:
+            self._channel_status(handle, cid, 'без комментариев')
+            log(f'@{handle}: канал {label} — комментарии закрыты, следующий')
+            return
+        chat = 'c:' + (name or str(cid))
+        if chat not in self.rows(handle):
+            self.save(handle, chat, status='комментарии', cid=group.id, chash=group.access_hash)
+        self._channel_status(handle, cid, 'комментарии')
+        log(f'@{handle}: канал {label} — читаю комментаторов')
+
+    def _channel_status(self, handle, cid, status):
+        with self.db:
+            self.db.execute('UPDATE channel_pool SET status=? WHERE handle=? AND cid=?', (status, handle, cid))
+
+    async def find_channels(self, handle):
+        """Запас каналов: публичные посты на темы рода и подарков (только бесплатные запросы) и «похожие каналы»."""
+        g = self.g
+        now = time.time()
+        if (handle not in g.clients or not g.ready(handle) or g.read_blocked() or self.block.get(handle, 0) > now
+                or self.channels_left(handle) >= CHANNELS_LOW):
+            return
+        st = json.loads(g.discovery.get(f'channels_search:{handle}') or '{}')
+        uid, client = g.clients[handle]
+        if now - st.get('posts_at', 0) >= POSTS_EVERY:
+            st['posts_at'] = now
+            i = st.get('i', 0) % len(TOPICS)
+            st['i'] = i + 1
+            g.discovery.put(f'channels_search:{handle}', json.dumps(st))
+            query = TOPICS[i]
+            async with g.lock:
+                try:
+                    flood = await client(functions.channels.CheckSearchPostsFloodRequest(query=query))
+                    if not flood.query_is_free and flood.remains <= 0:
+                        log(f'@{handle}: поиск постов «{query}» — бесплатные запросы на сегодня исчерпаны, платные не используем')
+                        return
+                    res = await client(functions.channels.SearchPostsRequest(
+                        offset_rate=0, offset_peer=types.InputPeerEmpty(), offset_id=0, limit=50, query=query))
+                except errors.FloodWaitError as exc:
+                    self.block[handle] = now + exc.seconds + 300
+                    log(f'@{handle}: поиск постов — Telegram просит паузу {exc.seconds} с')
+                    return
+                except errors.RPCError as exc:
+                    log(f'@{handle}: поиск постов «{query}» недоступен ({type(exc).__name__})')
+                    return
+            added = self.add_channels(handle, res.chats, 'тема', TOPIC_MIN)
+            log(f'@{handle}: поиск постов «{query}» — новых каналов {len(added)}'
+                + (': ' + ', '.join(added[:8]) if added else '') + f' · каналов в запасе {self.channels_left(handle)}')
+            return
+        if now - st.get('rec_at', 0) >= RECOMMEND_EVERY:
+            seed = self.db.execute("SELECT cid,chash FROM channel_pool WHERE handle=? AND status='комментарии' "
+                                   "ORDER BY added DESC LIMIT 1", (handle,)).fetchone()
+            if not seed:
+                return
+            st['rec_at'] = now
+            g.discovery.put(f'channels_search:{handle}', json.dumps(st))
+            async with g.lock:
+                try:
+                    res = await client(functions.channels.GetChannelRecommendationsRequest(
+                        channel=types.InputChannel(*seed)))
+                except errors.FloodWaitError as exc:
+                    self.block[handle] = now + exc.seconds + 300
+                    return
+                except errors.RPCError:
+                    return
+            added = self.add_channels(handle, res.chats, 'похожие', CHANNEL_MIN)
+            log(f'@{handle}: похожие каналы — новых {len(added)}' + (': ' + ', '.join(added[:8]) if added else ''))
 
     async def loop(self):
         import asyncio
@@ -497,6 +664,7 @@ class Chats:
             for handle in list(self.g.clients):
                 try:
                     await self.find(handle)
+                    await self.find_channels(handle)
                     await self.step(handle)
                 except (errors.RPCError, OSError, asyncio.TimeoutError) as exc:
                     log(f'@{handle}: чаты — ошибка {type(exc).__name__}, повтор позже')
