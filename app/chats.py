@@ -137,11 +137,12 @@ class Chats:
         rows = self.rows(handle)
         uid, client = g.clients[handle]
         waiting = [c for c in chats if rows.get(c, {}).get('status', 'ждёт') == 'ждёт']
-        joined = [c for c in chats if rows.get(c, {}).get('status') in ACTIVE]
+        joined = [c for c in chats if rows.get(c, {}).get('status') == 'вступили']
+        slow = [c for c in chats if rows.get(c, {}).get('status') == 'по сообщениям']   # мало людей — в последнюю очередь
         if waiting:
             await self.from_dialogs(handle, client, waiting[0])   # обновить список чатов (не чаще раза в час)
         mine = [c for c in waiting if c in self.dialogs.get(handle, {})]
-        chat = next(iter(joined + mine + waiting), None)
+        chat = next(iter(joined + mine + waiting + slow), None)
         if chat is None:
             return
         row = rows.get(chat, dict(status='ждёт', cid=None, chash=None, offset=0, taken=0, seen=0))
