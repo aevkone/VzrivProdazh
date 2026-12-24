@@ -55,6 +55,13 @@ class Fake:
         if self.flood:
             raise self.flood
         self.calls.append(type(req).__name__)
+        if isinstance(req, functions.contacts.SearchRequest):
+            mk = lambda i, u, n, title='Бизнес', mega=True: types.Channel(
+                id=i, title=title, photo=types.ChatPhotoEmpty(), date=None, access_hash=i * 10, megagroup=mega,
+                broadcast=not mega, username=u, participants_count=n, left=True)
+            return types.contacts.Found(my_results=[], results=[], users=[], chats=[
+                mk(501, 'Found_Biz', 2500), mk(502, 'tiny_biz', 120), mk(503, 'crypto_biz', 5000, 'Крипта и бизнес'),
+                mk(504, 'news_biz', 9000, mega=False), mk(505, 'biz_chat', 3000), mk(506, None, 4000)])
         if isinstance(req, functions.channels.GetFullChannelRequest):
             from types import SimpleNamespace
             hidden = req.channel.channel_id in (66, 88)
@@ -179,6 +186,28 @@ async def main():
        'авторы за год взяты; без статуса и старше года — нет')
     ok(r['status'] == 'готово', 'дошли до сообщений старше года — чат пройден')
     ok('ReadHistoryRequest' not in c.calls, 'сообщения не отмечаются прочитанными')
+    # Поиск новых чатов: когда запас мал — ищем штатным поиском, без лимита поиска по @имени.
+    g.chats.block.clear()
+    (TMP / 'chats.txt').write_text('', 'utf-8')
+    used = g.resolve_state(1)[1]
+    await g.chats.find('main_acc')
+    pool = g.chats.pool('main_acc')
+    ok(set(pool) == {'found_biz'}, 'в запас: открытая группа от 300 человек; мелкие, крипта, каналы, уже известные — нет')
+    ok(pool['found_biz'] == (501, 5010), 'ключ доступа к найденному чату сохранён')
+    n = len(c.calls)
+    await g.chats.find('main_acc')
+    ok(len(c.calls) == n, 'поиск не чаще раза в 2 часа')
+    g.chats.count('main_acc', joins=-100, probes=-100)
+    await run()
+    r = g.chats.rows('main_acc')['found_biz']
+    ok(r['status'] == 'вступили' and g.resolve_state(1)[1] == used, 'найденный чат: вступили без поиска по @имени')
+    # Рост лимитов: +10% за спокойный день, ограничение сбрасывает.
+    base = g.chats.caps('main_acc')
+    g.discovery.put('chats_calm:main_acc', str(time.time() - 5 * 86400))
+    grown = g.chats.caps('main_acc')
+    ok(grown[1] > base[1], 'лимит людей растёт со спокойными днями')
+    g.discovery.put('chats_calm:main_acc', str(time.time() - 100 * 86400))
+    ok(g.chats.caps('main_acc')[1] <= base[1] * 2, 'не больше чем вдвое')
     print('ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ: выгрузка из чатов')
 
 

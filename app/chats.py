@@ -38,6 +38,31 @@ HISTORY_DAYS = 365           # авторы сообщений за послед
 HISTORY_MAX = 20000
 SEEN_DAYS = 31               # «недавно заходил»: в сети не позже месяца назад (точнее Telegram не сообщает)
 ACTIVE = ('вступили', 'по сообщениям')
+
+# Поиск новых чатов: штатный поиск Telegram (contacts.Search) — без лимита поиска по @имени.
+SEARCH_EVERY = 2 * 3600       # не чаще раза в 2 часа на аккаунт
+SEARCH_DAY = 6                # поисков в день (новый/свежий аккаунт — вдвое меньше)
+POOL_LOW = 15                 # держим запас непроверенных чатов не меньше этого
+MIN_MEMBERS = 300
+GROW = 0.10                   # +10% к лимитам за каждый спокойный день (без ограничений Telegram)
+GROW_MAX = 2.0                # не больше чем вдвое от базовых лимитов
+QUERIES = (
+    'чат предпринимателей', 'бизнес чат', 'предприниматели', 'собственники бизнеса', 'клуб предпринимателей',
+    'бизнес клуб', 'бизнес сообщество', 'нетворкинг', 'бизнес нетворкинг', 'малый бизнес', 'семейный бизнес',
+    'бизнес завтрак', 'деловой клуб', 'эксперты чат', 'продюсеры', 'инфобизнес', 'наставники бизнес',
+    'бизнес Москва', 'предприниматели Москвы', 'бизнес Санкт-Петербург', 'предприниматели Петербурга',
+    'бизнес Екатеринбург', 'бизнес Казань', 'бизнес Новосибирск', 'бизнес Краснодар', 'бизнес Сочи',
+    'бизнес Ростов', 'бизнес Самара', 'бизнес Нижний Новгород', 'бизнес Уфа', 'бизнес Челябинск',
+    'бизнес Пермь', 'бизнес Воронеж', 'бизнес Тюмень', 'бизнес Калининград', 'бизнес Красноярск',
+    'русские предприниматели Дубай', 'бизнес Дубай', 'бизнес Кипр', 'бизнес Турция', 'бизнес Сербия',
+    'бизнес Казахстан', 'бизнес Минск', 'франшиза', 'бизнес идеи чат', 'стартап чат', 'инвесторы чат',
+    'психологи чат', 'коучи чат', 'фитнес бизнес', 'бьюти бизнес', 'ресторанный бизнес', 'строительный бизнес',
+    'юристы предприниматели', 'бухгалтеры предприниматели', 'риелторы чат', 'врачи частная практика',
+)
+# Не наша аудитория или спам-чаты: по названию.
+STOP = re.compile(r'крипт|crypto|btc|ставк|казино|casino|бетт|арбитраж трафик|ваканси|подработ|работа |знакомств|18\+|'
+                  r'взаимн|пиар|барахол|объявлен|такси|доставк|wildberries|\bwb\b|ozon|селлер|маркетплейс|'
+                  r'p2p|форекс|forex|трейд|сигнал|раскрут|накрут|займ|кредит', re.I)
 SOURCE = 'чат'
 LINK = re.compile(r'(?:https?://)?(?:t\.me/|telegram\.me/)?@?([A-Za-z][A-Za-z0-9_]{3,31})/?$')
 
@@ -77,6 +102,7 @@ class Chats:
         self.db = gateway.ledger.db
         self.block = {}       # аккаунт → время, до которого выгрузка отложена (ограничение Telegram)
         self.last = {}
+        self.pace_base = 60      # обычный темп; служба передаёт свой PACE
         self.why = ''
         self.dialogs = {}
         self.dialogs_at = {}
@@ -84,6 +110,8 @@ class Chats:
             self.db.execute('CREATE TABLE IF NOT EXISTS chat_harvest(handle TEXT, chat TEXT, status TEXT, cid INTEGER, '
                             'chash INTEGER, offset INTEGER, taken INTEGER, seen INTEGER, at INTEGER, '
                             'PRIMARY KEY(handle, chat))')
+            self.db.execute('CREATE TABLE IF NOT EXISTS chat_pool(handle TEXT, chat TEXT, title TEXT, members INTEGER, '
+                            'query TEXT, cid INTEGER, chash INTEGER, added INTEGER, PRIMARY KEY(handle, chat))')
 
     # --- дневные лимиты
     def today(self, handle):
@@ -97,9 +125,24 @@ class Chats:
             d[k] = d.get(k, 0) + v
         self.g.discovery.put(f'chats_day:{handle}', json.dumps(d))
 
+    def slow(self, handle):
+        """Новый аккаунт (первая неделя) или первые трое суток после входа — вдвое медленнее."""
+        return self.g.fresh(handle) or self.g.pace(handle) > self.pace_base
+
+    def growth(self, handle):
+        """Постепенный рост: +10% за каждый спокойный день с запуска выгрузки, до двукратного.
+        Любое ограничение Telegram по чатам сбрасывает рост."""
+        key = f'chats_calm:{handle}'
+        since = float(self.g.discovery.get(key) or 0)
+        if not since:
+            since = time.time()
+            self.g.discovery.put(key, str(since))
+        days = int((time.time() - since) // 86400)
+        return min(GROW_MAX, 1 + GROW * days)
+
     def caps(self, handle):
-        k = 2 if self.g.fresh(handle) else 1
-        return JOIN_DAY // k, PEOPLE_DAY // k
+        k = (0.5 if self.slow(handle) else 1) * self.growth(handle)
+        return max(1, int(JOIN_DAY * k)), max(10, int(PEOPLE_DAY * k))
 
     def rows(self, handle):
         return {r[0]: dict(status=r[1], cid=r[2], chash=r[3], offset=r[4] or 0, taken=r[5] or 0, seen=r[6] or 0)
@@ -140,7 +183,8 @@ class Chats:
         if (handle not in g.clients or not g.ready(handle) or g.read_blocked() or self.block.get(handle, 0) > now
                 or now - self.last.get(handle, 0) < CHATS_EVERY - 5):
             return
-        chats = approved_chats()
+        pool = self.pool(handle)
+        chats = approved_chats() + [c for c in pool if c not in approved_chats()]
         if not chats:
             return
         joins, people = self.caps(handle)
@@ -148,6 +192,8 @@ class Chats:
         if day['people'] >= people:
             return
         rows = self.rows(handle)
+        for c, (cid, chash) in pool.items():
+            rows.setdefault(c, dict(status='ждёт', cid=cid, chash=chash, offset=0, taken=0, seen=0))
         uid, client = g.clients[handle]
         waiting = [c for c in chats if rows.get(c, {}).get('status', 'ждёт') == 'ждёт']
         joined = [c for c in chats if rows.get(c, {}).get('status') == 'вступили']
@@ -156,7 +202,7 @@ class Chats:
             await self.from_dialogs(handle, client, waiting[0])   # обновить список чатов (не чаще раза в час)
         mine = [c for c in waiting if c in self.dialogs.get(handle, {})]
         can_join = day['joins'] < joins
-        probes = PROBE_DAY // (2 if g.fresh(handle) else 1)
+        probes = PROBE_DAY // (2 if self.slow(handle) else 1)
         can_probe = can_join and day.get('probes', 0) < probes and g.resolves_left(uid, handle) > 0
         # Чат из очереди берём, только если сегодня с ним можно что-то сделать; иначе — чтение сообщений.
         ready = [c for c in waiting if c not in mine and can_join and (rows.get(c, {}).get('cid') or can_probe)]
@@ -177,11 +223,13 @@ class Chats:
                     await self.page(handle, uid, client, chat, row, people - day['people'])
             except errors.FloodWaitError as exc:
                 self.block[handle] = now + exc.seconds + 300
+                self.g.discovery.put(f'chats_calm:{handle}', str(now))
                 if row['cid'] is None:
                     g.spend_resolve(uid, blocked=int(now) + exc.seconds + 300)
                 log(f'@{handle}: чаты — Telegram просит паузу {exc.seconds} с, выгрузка отложена')
             except (errors.PeerFloodError, errors.ChannelsTooMuchError) as exc:
                 self.block[handle] = now + 24 * 3600
+                self.g.discovery.put(f'chats_calm:{handle}', str(now))
                 log(f'@{handle}: чаты — ограничение Telegram ({type(exc).__name__}), выгрузка остановлена на сутки')
 
     async def visible(self, client, cid, chash):
@@ -212,7 +260,7 @@ class Chats:
                     + (' — участники скрыты, беру авторов сообщений' if vis is False else ''))
                 await self.quiet(client, ent.id, ent.access_hash)
                 return
-            probes = PROBE_DAY // (2 if g.fresh(handle) else 1)
+            probes = PROBE_DAY // (2 if self.slow(handle) else 1)
             if not can_join or self.today(handle).get('probes', 0) >= probes or g.resolves_left(uid, handle) <= 0:
                 return
             g.spend_resolve(uid)
@@ -378,12 +426,75 @@ class Chats:
             job['authors'].setdefault(name, now)
         g.persist(OWNER)
 
+    # --- Поиск новых чатов: запас никогда не кончается.
+    def pool(self, handle):
+        """Найденные поиском чаты этого аккаунта: имя → (id, ключ доступа). Ключ годится только этому аккаунту."""
+        return {c: (cid, h) for c, cid, h in self.db.execute(
+            'SELECT chat,cid,chash FROM chat_pool WHERE handle=? ORDER BY members DESC', (handle,))}
+
+    def pending(self, handle):
+        """Сколько чатов ещё не проверено/не начато (запас)."""
+        rows = self.rows(handle)
+        names = set(approved_chats()) | set(self.pool(handle))
+        return sum(1 for c in names if rows.get(c, {}).get('status', 'ждёт') == 'ждёт')
+
+    def known_chats(self, handle):
+        names = set(approved_chats()) | set(self.rows(handle)) | set(self.pool(handle))
+        names |= {r[0] for r in self.db.execute('SELECT chat FROM chat_pool')}   # найденные другими аккаунтами
+        return names
+
+    async def find(self, handle):
+        g = self.g
+        now = time.time()
+        if (handle not in g.clients or not g.ready(handle) or g.read_blocked() or self.block.get(handle, 0) > now
+                or self.pending(handle) >= POOL_LOW):
+            return
+        st = json.loads(g.discovery.get(f'chats_search:{handle}') or '{}')
+        day = datetime.now().strftime('%Y-%m-%d')
+        if st.get('day') != day:
+            st.update(day=day, n=0)
+        limit = SEARCH_DAY // (2 if self.slow(handle) else 1)
+        if st['n'] >= limit or now - st.get('at', 0) < SEARCH_EVERY:
+            return
+        i = st.get('i', 0) % len(QUERIES)
+        query = QUERIES[i]
+        uid, client = g.clients[handle]
+        async with g.lock:
+            if not g.ready(handle):
+                return
+            st.update(i=i + 1, n=st['n'] + 1, at=now)
+            g.discovery.put(f'chats_search:{handle}', json.dumps(st))
+            try:
+                res = await client(functions.contacts.SearchRequest(q=query, limit=50))
+            except errors.FloodWaitError as exc:
+                self.block[handle] = now + exc.seconds + 300
+                g.discovery.put(f'chats_calm:{handle}', str(now))
+                log(f'@{handle}: поиск чатов — Telegram просит паузу {exc.seconds} с')
+                return
+        known = self.known_chats(handle)
+        added = []
+        with self.db:
+            for ch in getattr(res, 'chats', []):
+                name = (getattr(ch, 'username', None) or '').lower()
+                title = getattr(ch, 'title', '') or ''
+                if (not isinstance(ch, types.Channel) or not ch.megagroup or not name or name in known
+                        or ch.access_hash is None or (ch.participants_count or 0) < MIN_MEMBERS
+                        or STOP.search(title) or STOP.search(name)):
+                    continue
+                self.db.execute('INSERT OR IGNORE INTO chat_pool VALUES(?,?,?,?,?,?,?,?)',
+                                (handle, name, title[:120], ch.participants_count, query, ch.id, ch.access_hash, int(now)))
+                known.add(name)
+                added.append(f'@{name} ({ch.participants_count})')
+        log(f'@{handle}: поиск чатов «{query}» — новых {len(added)}' + (': ' + ', '.join(added[:8]) if added else '')
+            + f' · в запасе {self.pending(handle)}')
+
     async def loop(self):
         import asyncio
         while True:
             for handle in list(self.g.clients):
                 try:
+                    await self.find(handle)
                     await self.step(handle)
                 except (errors.RPCError, OSError, asyncio.TimeoutError) as exc:
-                    self.log(f'@{handle}: чаты — ошибка {type(exc).__name__}, повтор позже')
+                    log(f'@{handle}: чаты — ошибка {type(exc).__name__}, повтор позже')
             await asyncio.sleep(60)

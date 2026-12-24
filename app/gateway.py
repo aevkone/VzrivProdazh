@@ -142,6 +142,7 @@ class Gateway:
         self.warm=Warm(self)
         self.candidates=Candidates(self)
         self.chats=Chats(self)
+        self.chats.pace_base=PACE
         with db:
             db.execute('CREATE TABLE IF NOT EXISTS resolve_budget(uid INTEGER PRIMARY KEY, day TEXT, n INTEGER, blocked INTEGER)')
             cols={r[1] for r in db.execute('PRAGMA table_info(resolve_budget)')}
