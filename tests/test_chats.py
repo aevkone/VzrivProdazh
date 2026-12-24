@@ -27,7 +27,9 @@ class Fake:
     def __init__(self):
         self.calls = []; self.flood = None; self.hidden = set(); self.dialog_chats = []
         self.members = [person(0, 'biz_anna'), person(1, 'biz_boris', stories=False), person(2, 'shop_bot', bot=True),
-                        person(3, 'hidden_one'), person(4, None), person(5, 'biz_vera'), person(6, 'biz_gleb')]
+                        person(3, 'hidden_one'), person(4, None), person(5, 'biz_vera'), person(6, 'biz_gleb'),
+                        person(7, 'biz_dina', stories=False, status=types.UserStatusRecently()),
+                        person(8, 'biz_long', stories=False, status=types.UserStatusEmpty())]
 
     def is_connected(self): return True
 
@@ -64,13 +66,16 @@ class Fake:
         if isinstance(req, functions.messages.GetHistoryRequest):
             from datetime import datetime, timezone, timedelta
             now = datetime.now(timezone.utc)
-            authors = [person(20, 'talk_ira'), person(21, 'talk_oleg', stories=False), person(22, 'old_post')]
+            authors = [person(20, 'talk_ira'), person(21, 'talk_oleg', stories=False), person(22, 'year_post'),
+                       person(23, 'ancient_post')]
             if req.offset_id:
                 return types.messages.ChannelMessages(pts=1, count=3, messages=[], chats=[], users=[], topics=[])
             msgs = [types.Message(id=300, peer_id=types.PeerChannel(66), date=now, message='a', from_id=types.PeerUser(1020)),
                     types.Message(id=299, peer_id=types.PeerChannel(66), date=now, message='b', from_id=types.PeerUser(1021)),
-                    types.Message(id=100, peer_id=types.PeerChannel(66), date=now - timedelta(days=40), message='c',
-                                  from_id=types.PeerUser(1022))]
+                    types.Message(id=100, peer_id=types.PeerChannel(66), date=now - timedelta(days=200), message='c',
+                                  from_id=types.PeerUser(1022)),
+                    types.Message(id=50, peer_id=types.PeerChannel(66), date=now - timedelta(days=400), message='d',
+                                  from_id=types.PeerUser(1023))]
             return types.messages.ChannelMessages(pts=1, count=3, messages=msgs, chats=[], users=authors, topics=[])
         if isinstance(req, functions.channels.GetParticipantsRequest):
             ok(req.limit == ch.PAGE, 'страница по 200')
@@ -120,12 +125,15 @@ async def main():
 
     await run()
     peers = dict(g.ledger.db.execute('SELECT author,hash FROM user_peers WHERE owner=1'))
-    ok(set(peers) == {'biz_anna'}, 'взят только живой человек с историями (не бот, не исключение, без @имени — нет)')
+    ok(set(peers) == {'biz_anna'}, 'взят живой человек (не бот, не исключение, без @имени и без статуса — нет)')
     await run()
     peers = dict(g.ledger.db.execute('SELECT author,hash FROM user_peers WHERE owner=1'))
     ok(set(peers) == {'biz_anna', 'biz_vera', 'biz_gleb'} and peers['biz_vera'] == 505, 'вторая страница, ключ доступа сохранён')
+    await run()
+    peers = dict(g.ledger.db.execute('SELECT author,hash FROM user_peers WHERE owner=1'))
+    ok('biz_dina' in peers and 'biz_long' not in peers, 'недавно заходивший без историй взят, «был давно» — нет')
     ok(g.chats.rows('main_acc')['biz_chat']['status'] == 'готово', 'чат пройден до конца')
-    ok(set(g.jobs['found']['authors']) == {'biz_anna', 'biz_vera', 'biz_gleb'}, 'люди в расписании «Из поиска»')
+    ok(set(g.jobs['found']['authors']) == {'biz_anna', 'biz_vera', 'biz_gleb', 'biz_dina'}, 'люди в расписании «Из поиска»')
     ok(all(g.assign[n] == 'main_acc' for n in peers), 'закреплены за выгрузившим аккаунтом')
     used = g.resolve_state(1)[1]
     ok(used == 4, 'поиск по @имени потрачен только на четыре чата, не на людей')
@@ -166,9 +174,9 @@ async def main():
     await run()
     r = g.chats.rows('main_acc')['phone_chat']
     peers = {a for (a,) in g.ledger.db.execute('SELECT author FROM user_peers')}
-    ok('talk_ira' in peers and 'talk_oleg' not in peers and 'old_post' not in peers,
-       'взят автор с историями; без историй и старше 30 дней — нет')
-    ok(r['status'] == 'готово', 'дошли до сообщений старше 30 дней — чат пройден')
+    ok('talk_ira' in peers and 'year_post' in peers and 'talk_oleg' not in peers and 'ancient_post' not in peers,
+       'авторы за год взяты; без статуса и старше года — нет')
+    ok(r['status'] == 'готово', 'дошли до сообщений старше года — чат пройден')
     ok('ReadHistoryRequest' not in c.calls, 'сообщения не отмечаются прочитанными')
     print('ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ: выгрузка из чатов')
 

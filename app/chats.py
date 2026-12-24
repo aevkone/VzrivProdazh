@@ -5,8 +5,8 @@
 (правило «незнакомые только после одобрения владельца»).
 
 Рабочий аккаунт медленно вступает в чат (без сообщений, уведомления выключены, чат в архиве),
-затем читает список участников страницами по 200. Берём только живых людей с @именем
-и активными историями прямо сейчас, без ботов, исключений и тех, кто уже в работе.
+затем читает список участников страницами по 200. Берём людей с @именем, заходивших в Telegram
+за последний месяц (у кого истории прямо сейчас — первыми), без ботов, исключений и тех, кто уже в работе.
 Участник сохраняется вместе с ключом доступа (user_peers), поэтому визит к нему не тратит
 дневной лимит поиска по @имени. Человек закреплён за аккаунтом, который его выгрузил.
 
@@ -34,8 +34,9 @@ PEOPLE_DAY = 250             # новых людей в день (свежий �
 PAGE = 200
 MAX_OFFSET = 10000
 HISTORY_PAGE = 100            # чаты со скрытыми участниками: авторы сообщений
-HISTORY_DAYS = 30
-HISTORY_MAX = 5000
+HISTORY_DAYS = 365           # авторы сообщений за последний год
+HISTORY_MAX = 20000
+SEEN_DAYS = 31               # «недавно заходил»: в сети не позже месяца назад (точнее Telegram не сообщает)
 ACTIVE = ('вступили', 'по сообщениям')
 SOURCE = 'чат'
 LINK = re.compile(r'(?:https?://)?(?:t\.me/|telegram\.me/)?@?([A-Za-z][A-Za-z0-9_]{3,31})/?$')
@@ -57,6 +58,17 @@ def approved_chats():
 
 def has_stories(user):
     return user.stories_max_id is not None and not user.stories_unavailable
+
+
+def recent(user):
+    """Заходил в Telegram за последний месяц. «Был давно» (UserStatusEmpty) и без статуса — нет."""
+    st = user.status
+    if isinstance(st, (types.UserStatusOnline, types.UserStatusRecently, types.UserStatusLastWeek,
+                       types.UserStatusLastMonth)):
+        return True
+    if isinstance(st, types.UserStatusOffline):
+        return time.time() - st.was_online.timestamp() <= SEEN_DAYS * 86400
+    return False
 
 
 class Chats:
@@ -296,7 +308,7 @@ class Chats:
         self.count(handle, people=len(fresh))
         self.save(handle, chat, status='готово' if done else 'вступили', offset=offset,
                   taken=row['taken'] + len(fresh), seen=row['seen'] + len(users))
-        log(f'@{handle}: @{chat} — прочитано {offset} из {res.count}, взято с историями {len(fresh)}'
+        log(f'@{handle}: @{chat} — прочитано {offset} из {res.count}, взято {len(fresh)} (с историями сейчас {sum(has_stories(u) for _, u in fresh)})'
               + (' · чат пройден' if done else ''))
 
     @staticmethod
@@ -305,14 +317,15 @@ class Chats:
         for u in users:
             name = username(u)
             if (not name or name in skip or u.bot or u.deleted or u.is_self or u.scam or u.fake or u.support
-                    or u.min or u.access_hash is None or not has_stories(u)):
+                    or u.min or u.access_hash is None or u.stories_unavailable or not (recent(u) or has_stories(u))):
                 continue
             fresh.append((name, u))
             skip.add(name)
+        fresh.sort(key=lambda x: not has_stories(x[1]))   # у кого истории прямо сейчас — первыми
         return fresh
 
     async def history(self, handle, uid, client, chat, row, room):
-        """Скрытые участники: авторы сообщений за последние 30 дней, от новых к старым, по 100 сообщений.
+        """Скрытые участники: авторы сообщений за последний год, от новых к старым, по 100 сообщений.
         Сообщения не отмечаются прочитанными."""
         peer = types.InputPeerChannel(row['cid'], row['chash'])
         res = await client(functions.messages.GetHistoryRequest(
@@ -331,7 +344,7 @@ class Chats:
         self.count(handle, people=len(fresh))
         self.save(handle, chat, status='готово' if done else 'по сообщениям', offset=offset,
                   taken=row['taken'] + len(fresh), seen=seen)
-        log(f'@{handle}: @{chat} — сообщений просмотрено {seen}, авторов {len(users)}, взято с историями {len(fresh)}'
+        log(f'@{handle}: @{chat} — сообщений просмотрено {seen}, авторов {len(users)}, взято {len(fresh)} (с историями сейчас {sum(has_stories(u) for _, u in fresh)})'
             + (' · чат пройден' if done else ''))
 
     def add(self, handle, uid, chat, fresh):
