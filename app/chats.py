@@ -77,6 +77,7 @@ class Chats:
         self.db = gateway.ledger.db
         self.block = {}       # аккаунт → время, до которого выгрузка отложена (ограничение Telegram)
         self.last = {}
+        self.why = ''
         self.dialogs = {}
         self.dialogs_at = {}
         with self.db:
@@ -309,19 +310,30 @@ class Chats:
         self.save(handle, chat, status='готово' if done else 'вступили', offset=offset,
                   taken=row['taken'] + len(fresh), seen=row['seen'] + len(users))
         log(f'@{handle}: @{chat} — прочитано {offset} из {res.count}, взято {len(fresh)} (с историями сейчас {sum(has_stories(u) for _, u in fresh)})'
-              + (' · чат пройден' if done else ''))
+              + (f' · отсеяно: {self.why}' if self.why else '') + (' · чат пройден' if done else ''))
 
-    @staticmethod
-    def pick(users, skip):
+    def pick(self, users, skip):
         fresh = []
+        why = {}
         for u in users:
             name = username(u)
-            if (not name or name in skip or u.bot or u.deleted or u.is_self or u.scam or u.fake or u.support
-                    or u.min or u.access_hash is None or u.stories_unavailable or not (recent(u) or has_stories(u))):
+            if not name:
+                reason = 'без @имени'
+            elif name in skip:
+                reason = 'уже в работе или исключены'
+            elif u.bot or u.deleted or u.is_self or u.scam or u.fake or u.support:
+                reason = 'боты и служебные'
+            elif u.min or u.access_hash is None:
+                reason = 'нет ключа доступа'
+            elif u.stories_unavailable or not (recent(u) or has_stories(u)):
+                reason = 'давно не заходили'
+            else:
+                fresh.append((name, u))
+                skip.add(name)
                 continue
-            fresh.append((name, u))
-            skip.add(name)
+            why[reason] = why.get(reason, 0) + 1
         fresh.sort(key=lambda x: not has_stories(x[1]))   # у кого истории прямо сейчас — первыми
+        self.why = ', '.join(f'{k} {v}' for k, v in why.items())
         return fresh
 
     async def history(self, handle, uid, client, chat, row, room):
@@ -345,7 +357,7 @@ class Chats:
         self.save(handle, chat, status='готово' if done else 'по сообщениям', offset=offset,
                   taken=row['taken'] + len(fresh), seen=seen)
         log(f'@{handle}: @{chat} — сообщений просмотрено {seen}, авторов {len(users)}, взято {len(fresh)} (с историями сейчас {sum(has_stories(u) for _, u in fresh)})'
-            + (' · чат пройден' if done else ''))
+            + (f' · отсеяно: {self.why}' if self.why else '') + (' · чат пройден' if done else ''))
 
     def add(self, handle, uid, chat, fresh):
         """В расписание «Из поиска» (found), с ключом доступа — без поиска по @имени."""
