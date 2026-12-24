@@ -51,6 +51,21 @@ class Fake:
         if self.flood:
             raise self.flood
         self.calls.append(type(req).__name__)
+        if isinstance(req, functions.channels.GetParticipantsRequest) and req.channel.channel_id == 66:
+            return types.channels.ChannelParticipants(count=2, participants=[
+                types.ChannelParticipantCreator(user_id=9, admin_rights=types.ChatAdminRights(), rank=None)],
+                chats=[], users=[person(9, 'chat_owner')])
+        if isinstance(req, functions.messages.GetHistoryRequest):
+            from datetime import datetime, timezone, timedelta
+            now = datetime.now(timezone.utc)
+            authors = [person(20, 'talk_ira'), person(21, 'talk_oleg', stories=False), person(22, 'old_post')]
+            if req.offset_id:
+                return types.messages.ChannelMessages(pts=1, count=3, messages=[], chats=[], users=[], topics=[])
+            msgs = [types.Message(id=300, peer_id=types.PeerChannel(66), date=now, message='a', from_id=types.PeerUser(1020)),
+                    types.Message(id=299, peer_id=types.PeerChannel(66), date=now, message='b', from_id=types.PeerUser(1021)),
+                    types.Message(id=100, peer_id=types.PeerChannel(66), date=now - timedelta(days=40), message='c',
+                                  from_id=types.PeerUser(1022))]
+            return types.messages.ChannelMessages(pts=1, count=3, messages=msgs, chats=[], users=authors, topics=[])
         if isinstance(req, functions.channels.GetParticipantsRequest):
             ok(req.limit == ch.PAGE, 'страница по 200')
             part = self.members[req.offset:req.offset + 4]
@@ -138,6 +153,16 @@ async def main():
     r = g.chats.rows('main_acc')['phone_chat']
     ok(r['status'] == 'вступили' and r['cid'] == 66, 'чат с телефона найден в списке чатов')
     ok(g.resolve_state(1)[1] == used and c.calls.count('JoinChannelRequest') == joins, 'без поиска и без вступления')
+    # Скрытые участники (видны только админы) → авторы сообщений за 30 дней.
+    await run()
+    ok(g.chats.rows('main_acc')['phone_chat']['status'] == 'по сообщениям', 'скрытый список распознан')
+    await run()
+    r = g.chats.rows('main_acc')['phone_chat']
+    peers = {a for (a,) in g.ledger.db.execute('SELECT author FROM user_peers')}
+    ok('talk_ira' in peers and 'talk_oleg' not in peers and 'old_post' not in peers,
+       'взят автор с историями; без историй и старше 30 дней — нет')
+    ok(r['status'] == 'готово', 'дошли до сообщений старше 30 дней — чат пройден')
+    ok('ReadHistoryRequest' not in c.calls, 'сообщения не отмечаются прочитанными')
     print('ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ: выгрузка из чатов')
 
 

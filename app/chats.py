@@ -32,6 +32,10 @@ JOIN_DAY = 4                 # вступлений в день (свежий а
 PEOPLE_DAY = 250             # новых людей в день (свежий аккаунт — вдвое меньше)
 PAGE = 200
 MAX_OFFSET = 10000
+HISTORY_PAGE = 100            # чаты со скрытыми участниками: авторы сообщений
+HISTORY_DAYS = 30
+HISTORY_MAX = 5000
+ACTIVE = ('вступили', 'по сообщениям')
 SOURCE = 'чат'
 LINK = re.compile(r'(?:https?://)?(?:t\.me/|telegram\.me/)?@?([A-Za-z][A-Za-z0-9_]{3,31})/?$')
 
@@ -132,7 +136,7 @@ class Chats:
         rows = self.rows(handle)
         uid, client = g.clients[handle]
         waiting = [c for c in chats if rows.get(c, {}).get('status', 'ждёт') == 'ждёт']
-        joined = [c for c in chats if rows.get(c, {}).get('status') == 'вступили']
+        joined = [c for c in chats if rows.get(c, {}).get('status') in ACTIVE]
         if waiting:
             await self.from_dialogs(handle, client, waiting[0])   # обновить список чатов (не чаще раза в час)
         mine = [c for c in waiting if c in self.dialogs.get(handle, {})]
@@ -148,6 +152,8 @@ class Chats:
             try:
                 if row['status'] == 'ждёт':
                     await self.join(handle, uid, client, chat, row, can_join)
+                elif row['status'] == 'по сообщениям':
+                    await self.history(handle, uid, client, chat, row, people - day['people'])
                 else:
                     await self.page(handle, uid, client, chat, row, people - day['people'])
             except errors.FloodWaitError as exc:
@@ -238,21 +244,22 @@ class Chats:
         try:
             res = await client(functions.channels.GetParticipantsRequest(
                 peer, types.ChannelParticipantsRecent(), row['offset'], PAGE, hash=0))
-        except (errors.ChatAdminRequiredError, errors.ChannelPrivateError, errors.ChannelInvalidError) as exc:
-            self.save(handle, chat, status='участники скрыты')
-            log(f'@{handle}: в @{chat} список участников скрыт ({type(exc).__name__}), чат пропущен')
+        except errors.ChatAdminRequiredError:
+            self.save(handle, chat, status='по сообщениям', offset=0)
+            log(f'@{handle}: в @{chat} список участников скрыт — беру авторов сообщений')
+            return
+        except (errors.ChannelPrivateError, errors.ChannelInvalidError) as exc:
+            self.save(handle, chat, status='закрыт')
+            log(f'@{handle}: @{chat} недоступен ({type(exc).__name__}), пропущен')
+            return
+        staff = (types.ChannelParticipantAdmin, types.ChannelParticipantCreator)
+        if row['offset'] == 0 and res.participants and all(isinstance(p, staff) for p in res.participants):
+            self.save(handle, chat, status='по сообщениям', offset=0)
+            log(f'@{handle}: в @{chat} список участников скрыт (видны только админы) — беру авторов сообщений')
             return
         users = [u for u in getattr(res, 'users', []) if isinstance(u, types.User)]
         skip = self.skip(uid)
-        fresh = []
-        for u in users:
-            name = username(u)
-            if (not name or name in skip or u.bot or u.deleted or u.is_self or u.scam or u.fake or u.support
-                    or u.access_hash is None or not has_stories(u)):
-                continue
-            fresh.append((name, u))
-            skip.add(name)
-        fresh = fresh[:room]
+        fresh = self.pick(users, skip)[:room]
         offset = row['offset'] + len(res.participants) if users else row['offset']
         done = not res.participants or offset >= MAX_OFFSET or offset >= (res.count or 0)
         self.add(handle, uid, chat, fresh)
@@ -261,6 +268,41 @@ class Chats:
                   taken=row['taken'] + len(fresh), seen=row['seen'] + len(users))
         log(f'@{handle}: @{chat} — прочитано {offset} из {res.count}, взято с историями {len(fresh)}'
               + (' · чат пройден' if done else ''))
+
+    @staticmethod
+    def pick(users, skip):
+        fresh = []
+        for u in users:
+            name = username(u)
+            if (not name or name in skip or u.bot or u.deleted or u.is_self or u.scam or u.fake or u.support
+                    or u.min or u.access_hash is None or not has_stories(u)):
+                continue
+            fresh.append((name, u))
+            skip.add(name)
+        return fresh
+
+    async def history(self, handle, uid, client, chat, row, room):
+        """Скрытые участники: авторы сообщений за последние 30 дней, от новых к старым, по 100 сообщений.
+        Сообщения не отмечаются прочитанными."""
+        peer = types.InputPeerChannel(row['cid'], row['chash'])
+        res = await client(functions.messages.GetHistoryRequest(
+            peer, offset_id=row['offset'] or 0, offset_date=None, add_offset=0, limit=HISTORY_PAGE,
+            max_id=0, min_id=0, hash=0))
+        msgs = [m for m in res.messages if getattr(m, 'date', None)]
+        cutoff = time.time() - HISTORY_DAYS * 86400
+        recent = [m for m in msgs if m.date.timestamp() >= cutoff]
+        authors = {m.from_id.user_id for m in recent if isinstance(getattr(m, 'from_id', None), types.PeerUser)}
+        users = [u for u in res.users if isinstance(u, types.User) and u.id in authors]
+        fresh = self.pick(users, self.skip(uid))[:room]
+        seen = row['seen'] + len(msgs)
+        offset = min((m.id for m in msgs), default=row['offset'])
+        done = not msgs or len(recent) < len(msgs) or seen >= HISTORY_MAX
+        self.add(handle, uid, chat, fresh)
+        self.count(handle, people=len(fresh))
+        self.save(handle, chat, status='готово' if done else 'по сообщениям', offset=offset,
+                  taken=row['taken'] + len(fresh), seen=seen)
+        log(f'@{handle}: @{chat} — сообщений просмотрено {seen}, авторов {len(users)}, взято с историями {len(fresh)}'
+            + (' · чат пройден' if done else ''))
 
     def add(self, handle, uid, chat, fresh):
         """В расписание «Из поиска» (found), с ключом доступа — без поиска по @имени."""
