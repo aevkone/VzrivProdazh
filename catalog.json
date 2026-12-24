@@ -4752,6 +4752,348 @@
       "title": "Виктория Сурова — недвижимость Дубая",
       "kind": "channel",
       "query": "малый бизнес, рынок недвижимости, авторский блог, ОАЭ"
+    },
+    {
+      "name": "gle_russia",
+      "title": "Ассоциация экзистенциально-аналитических психологов",
+      "kind": "channel",
+      "query": "психологи, конференции, образование"
+    },
+    {
+      "name": "trio_psi",
+      "title": "TRIO-PSY",
+      "kind": "channel",
+      "query": "психологи, групповая терапия, онлайн-занятия"
+    },
+    {
+      "name": "psyho_psy1",
+      "title": "Психиатрия для психологов МАНП",
+      "kind": "channel",
+      "query": "психологи, обучение, круглые столы"
+    },
+    {
+      "name": "targeteammed",
+      "title": "АнтидотМаркетинг",
+      "kind": "channel",
+      "query": "маркетинг, стоматология, привлечение пациентов"
+    },
+    {
+      "name": "stepik_teach",
+      "title": "Stepik Teach",
+      "kind": "channel",
+      "query": "онлайн-школы, авторы курсов, запуск курса, продажи"
+    },
+    {
+      "name": "ertad_community",
+      "title": "Ertad — бизнес в Грузии",
+      "kind": "channel",
+      "query": "предприниматели, Грузия, бизнес-встречи"
+    },
+    {
+      "name": "prodazypro",
+      "title": "Недвижимость и инвестиции — Александр Кашкаров",
+      "kind": "channel",
+      "query": "малый бизнес, коммерческая недвижимость, маркетинг"
+    },
+    {
+      "name": "foex_dubai1",
+      "title": "FOEX — международный консалтинг",
+      "kind": "channel",
+      "query": "предприниматели, ОАЭ, консалтинг"
+    },
+    {
+      "name": "sellerman",
+      "title": "Селлеры и менеджеры — вакансии",
+      "kind": "channel",
+      "query": "маркетинг, маркетплейсы, подрядчики, инфографика"
+    },
+    {
+      "name": "wildbox_news",
+      "title": "Wildbox.News",
+      "kind": "channel",
+      "query": "маркетинг, продавцы, Wildberries, Ozon"
+    },
+    {
+      "name": "mplace",
+      "title": "Marketplace Post",
+      "kind": "channel",
+      "query": "предприниматели, маркетплейсы, онлайн-торговля"
+    },
+    {
+      "name": "fit_therapy",
+      "title": "Здоровое будущее — Егор Пенкин",
+      "kind": "channel",
+      "query": "малый бизнес, фитнес, тренировки"
+    },
+    {
+      "name": "mama_predprinimatel_official",
+      "title": "Мама-предприниматель",
+      "kind": "channel",
+      "query": "предприниматели, поддержка бизнеса, обучение"
+    },
+    {
+      "name": "self_39",
+      "title": "Самозанятые39",
+      "kind": "channel",
+      "query": "малый бизнес, самозанятые, Калининград"
+    },
+    {
+      "name": "davydovstudio",
+      "title": "DAVYDOV studio",
+      "kind": "channel",
+      "query": "малый бизнес, дизайн интерьера, съёмка объектов"
+    },
+    {
+      "name": "natalyaserkova",
+      "title": "Наталья Серкова — школа Цветник",
+      "kind": "channel",
+      "query": "онлайн-школы, современное искусство, вебинары"
+    },
+    {
+      "name": "krugomnalogi",
+      "title": "Юрист для бизнеса — Дарья Круглова",
+      "kind": "channel",
+      "query": "предприниматели, налоги, юридические услуги"
+    },
+    {
+      "name": "gymnastics161",
+      "title": "Тренер Елена Сергеевна — гимнастика",
+      "kind": "channel",
+      "query": "малый бизнес, детский спорт, гимнастика, Ростов-на-Дону"
+    },
+    {
+      "name": "prod_vtg",
+      "title": "Продажи с Валентиной в Телеграм",
+      "kind": "channel",
+      "query": "маркетинг, продвижение экспертов, Telegram"
+    },
+    {
+      "name": "zapuskda",
+      "title": "Продажи. Маркетинг. Клиенты",
+      "kind": "channel",
+      "query": "онлайн-школы, маркетинг, запуски, видеовизитки"
+    },
+    {
+      "name": "dr_fomin",
+      "title": "ДОФОМИН — Дмитрий Фомин",
+      "kind": "channel",
+      "query": "предприниматели, управление клиниками, цифровая медицина"
+    },
+    {
+      "name": "belkova4d",
+      "title": "Белки и сделки — агентство 4D",
+      "kind": "channel",
+      "query": "маркетинг, связи с общественностью, бренды"
+    },
+    {
+      "name": "exomassage",
+      "title": "ЭКЗОмассаж",
+      "kind": "channel",
+      "query": "малый бизнес, франшиза, открытие филиала"
+    },
+    {
+      "name": "club_partners",
+      "title": "Клуб партнёров на маркетплейсах",
+      "kind": "channel",
+      "query": "предприниматели, маркетплейсы, продажи"
+    },
+    {
+      "name": "workmarketplaces",
+      "title": "Работа на маркетплейсах",
+      "kind": "channel",
+      "query": "маркетинг, вакансии, подрядчики, карточки товаров"
+    },
+    {
+      "name": "russian_seller",
+      "title": "Флаувау для селлеров",
+      "kind": "channel",
+      "query": "малый бизнес, маркетплейсы, локальные магазины"
+    },
+    {
+      "name": "export_chel74",
+      "title": "Экспорт Челябинской области",
+      "kind": "channel",
+      "query": "предприниматели, экспорт, обучение, Челябинск"
+    },
+    {
+      "name": "homeforyouthailand",
+      "title": "Продажа и аренда недвижимости — Таиланд",
+      "kind": "channel",
+      "query": "малый бизнес, недвижимость, Таиланд"
+    },
+    {
+      "name": "reklamodromo",
+      "title": "Рекламодром",
+      "kind": "channel",
+      "query": "маркетинг, вакансии, блогеры, онлайн-школы"
+    },
+    {
+      "name": "fmcg_job",
+      "title": "Вакансии FMCG, Retail и Ecomm",
+      "kind": "channel",
+      "query": "маркетинг, розница, электронная торговля, вакансии"
+    },
+    {
+      "name": "demetrius_school",
+      "title": "Деметриус — парикмахерское искусство",
+      "kind": "channel",
+      "query": "онлайн-школы, обучение мастеров, салоны красоты"
+    },
+    {
+      "name": "scissorsstudio",
+      "title": "Scissors Studio",
+      "kind": "channel",
+      "query": "малый бизнес, салоны красоты, Москва, Зеленоград"
+    },
+    {
+      "name": "fitnessclub_enkalife",
+      "title": "Фитнес-клуб ЭНКА-LIFE",
+      "kind": "channel",
+      "query": "малый бизнес, фитнес, абонементы"
+    },
+    {
+      "name": "wclass_krsk",
+      "title": "World Class Красноярск",
+      "kind": "channel",
+      "query": "маркетинг, фитнес, персональные тренировки, Красноярск"
+    },
+    {
+      "name": "beinopen",
+      "title": "Beinopen",
+      "kind": "channel",
+      "query": "предприниматели, бренды одежды, маркетплейсы"
+    },
+    {
+      "name": "sewing_industries",
+      "title": "Швейные производства — каталог",
+      "kind": "channel",
+      "query": "малый бизнес, производство одежды, подрядчики"
+    },
+    {
+      "name": "beetogether",
+      "title": "Аутсорсинг в легпроме",
+      "kind": "channel",
+      "query": "предприниматели, швейные фабрики, заказы на пошив"
+    },
+    {
+      "name": "ugcblog",
+      "title": "Блогеры и микроблогеры — UGC",
+      "kind": "channel",
+      "query": "рилс, видео для брендов, блогеры"
+    },
+    {
+      "name": "reelsmaker_tinder",
+      "title": "Вакансии рилсмейкеров и монтажёров",
+      "kind": "channel",
+      "query": "рилс, монтаж Reels, создание видео, ИИ"
+    },
+    {
+      "name": "frilanser_vacansii",
+      "title": "Фрилансер — удалённая работа",
+      "kind": "channel",
+      "query": "рилс, вакансии, социальные сети, эксперты"
+    },
+    {
+      "name": "malkovagroup_channel",
+      "title": "Malkova.Group для онлайн-школ",
+      "kind": "channel",
+      "query": "онлайн-школы, продюсеры, GetCourse"
+    },
+    {
+      "name": "talentedpeoples",
+      "title": "Работа талантам",
+      "kind": "channel",
+      "query": "рилс, продюсеры, сценарии, короткие видео"
+    },
+    {
+      "name": "denizinvest",
+      "title": "Турция для своих — Светлана Озген",
+      "kind": "channel",
+      "query": "предприниматели, Турция, коммерческая недвижимость"
+    },
+    {
+      "name": "astonsturkey",
+      "title": "Недвижимость в Турции — Astons",
+      "kind": "channel",
+      "query": "малый бизнес, Турция, недвижимость"
+    },
+    {
+      "name": "relocatearmenia",
+      "title": "Moving to Armenia",
+      "kind": "channel",
+      "query": "предприниматели, Армения, запуск бизнеса, мероприятия"
+    },
+    {
+      "name": "afra_franchising",
+      "title": "AFRA — франчайзинг",
+      "kind": "channel",
+      "query": "предприниматели, франчайзи, сети ресторанов"
+    },
+    {
+      "name": "megustro",
+      "title": "MEGUSTRO",
+      "kind": "channel",
+      "query": "предприниматели, ресторанный бизнес, выставки, Санкт-Петербург"
+    },
+    {
+      "name": "horecago_school_rostov",
+      "title": "HORECAGO — школа рестораторов",
+      "kind": "channel",
+      "query": "предприниматели, рестораны, обучение, Ростов-на-Дону"
+    },
+    {
+      "name": "center_expostroy",
+      "title": "Центр дизайна Expostroy",
+      "kind": "channel",
+      "query": "малый бизнес, дизайн интерьеров, мероприятия"
+    },
+    {
+      "name": "digitalbusinessconfederation",
+      "title": "Конфедерация цифрового бизнеса",
+      "kind": "channel",
+      "query": "предприниматели, Беларусь, цифровой бизнес"
+    },
+    {
+      "name": "resti",
+      "title": "Рести",
+      "kind": "channel",
+      "query": "маркетинг, ресторанный бизнес, локальные мероприятия"
+    },
+    {
+      "name": "exportgovkz",
+      "title": "QazTrade",
+      "kind": "channel",
+      "query": "предприниматели, Казахстан, производители, торговые сети"
+    },
+    {
+      "name": "kopirayteri_vakansii",
+      "title": "Ищу — копирайтеры и редакторы",
+      "kind": "channel",
+      "query": "рилс, сценарии видео, продюсеры, онлайн-школы, Казахстан"
+    },
+    {
+      "name": "ertad_channel",
+      "title": "Чат Ertad — бизнес в Грузии",
+      "kind": "group",
+      "query": "предприниматели, Грузия, встречи, конференции"
+    },
+    {
+      "name": "wb_chat_help",
+      "title": "WB Help — чат поставщиков",
+      "kind": "group",
+      "query": "малый бизнес, продавцы Wildberries, взаимопомощь"
+    },
+    {
+      "name": "fmcg_job_chat",
+      "title": "Чат вакансий FMCG, Retail и Ecomm",
+      "kind": "group",
+      "query": "маркетинг, розничная торговля, вакансии"
+    },
+    {
+      "name": "beautymosgrup",
+      "title": "Салоны красоты Москвы — чат",
+      "kind": "group",
+      "query": "малый бизнес, бьюти-услуги, Москва"
     }
   ]
 }
