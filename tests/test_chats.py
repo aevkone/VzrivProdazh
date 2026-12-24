@@ -128,10 +128,11 @@ async def main():
     ok(set(peers) == {'biz_anna'}, 'взят живой человек (не бот, не исключение, без @имени и без статуса — нет)')
     await run()
     peers = dict(g.ledger.db.execute('SELECT author,hash FROM user_peers WHERE owner=1'))
-    ok(set(peers) == {'biz_anna', 'biz_vera', 'biz_gleb'} and peers['biz_vera'] == 505, 'вторая страница, ключ доступа сохранён')
+    ok(set(peers) == {'biz_anna', 'biz_vera', 'biz_gleb', 'biz_dina'} and peers['biz_vera'] == 505,
+       'вторая страница: заходивший недавно без историй тоже взят, ключ доступа сохранён')
     await run()
     peers = dict(g.ledger.db.execute('SELECT author,hash FROM user_peers WHERE owner=1'))
-    ok('biz_dina' in peers and 'biz_long' not in peers, 'недавно заходивший без историй взят, «был давно» — нет')
+    ok('biz_long' not in peers, '«был давно» — не берём')
     ok(g.chats.rows('main_acc')['biz_chat']['status'] == 'готово', 'чат пройден до конца')
     ok(set(g.jobs['found']['authors']) == {'biz_anna', 'biz_vera', 'biz_gleb', 'biz_dina'}, 'люди в расписании «Из поиска»')
     ok(all(g.assign[n] == 'main_acc' for n in peers), 'закреплены за выгрузившим аккаунтом')
