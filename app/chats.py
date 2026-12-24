@@ -62,7 +62,7 @@ QUERIES = (
 # Каналы с комментариями: комментаторы — активные читатели. Группа комментариев читается без вступления.
 CHANNEL_MIN = 1000            # бизнес-каналы из общего поиска
 TOPIC_MIN = 300               # тематические каналы (родословная, подарки) — нишевые, бывают небольшими
-POSTS_EVERY = 3 * 3600        # поиск публичных постов: только бесплатные запросы, не чаще раза в 3 часа
+POSTS_EVERY = 2 * 3600        # тематический поиск раз в 2 часа (посты — только бесплатно; без Premium — по названию)
 RECOMMEND_EVERY = 2 * 3600    # «похожие каналы» от Telegram
 CHANNELS_LOW = 10
 TOPICS = (
@@ -605,6 +605,36 @@ class Chats:
         with self.db:
             self.db.execute('UPDATE channel_pool SET status=? WHERE handle=? AND cid=?', (status, handle, cid))
 
+    async def topic_search(self, handle, client, query):
+        """Без Premium: штатный поиск по названию — тематические каналы (комментарии) и чаты (участники)."""
+        g = self.g
+        async with g.lock:
+            if not g.ready(handle):
+                return
+            try:
+                res = await client(functions.contacts.SearchRequest(q=query, limit=50))
+            except errors.FloodWaitError as exc:
+                self.block[handle] = time.time() + exc.seconds + 300
+                log(f'@{handle}: поиск «{query}» — Telegram просит паузу {exc.seconds} с')
+                return
+        found = getattr(res, 'chats', [])
+        chans = self.add_channels(handle, found, 'тема', TOPIC_MIN)
+        known = self.known_chats(handle)
+        groups = []
+        with self.db:
+            for c in found:
+                name = (getattr(c, 'username', None) or '').lower()
+                if (isinstance(c, types.Channel) and c.megagroup and name and name not in known
+                        and c.access_hash is not None and (c.participants_count or 0) >= TOPIC_MIN
+                        and not STOP.search(c.title or '') and not STOP.search(name)):
+                    self.db.execute('INSERT OR IGNORE INTO chat_pool VALUES(?,?,?,?,?,?,?,?)',
+                                    (handle, name, (c.title or '')[:120], c.participants_count, query, c.id,
+                                     c.access_hash, int(time.time())))
+                    known.add(name)
+                    groups.append('@' + name)
+        log(f'@{handle}: поиск «{query}» — каналов {len(chans)}' + (': ' + ', '.join(chans[:6]) if chans else '')
+            + f', чатов {len(groups)}' + (': ' + ', '.join(groups[:6]) if groups else ''))
+
     async def find_channels(self, handle):
         """Запас каналов: публичные посты на темы рода и подарков (только бесплатные запросы) и «похожие каналы»."""
         g = self.g
@@ -620,6 +650,9 @@ class Chats:
             st['i'] = i + 1
             g.discovery.put(f'channels_search:{handle}', json.dumps(st))
             query = TOPICS[i]
+            if g.discovery.get(f'posts_premium:{handle}'):
+                await self.topic_search(handle, client, query)
+                return
             async with g.lock:
                 try:
                     flood = await client(functions.channels.CheckSearchPostsFloodRequest(query=query))
@@ -633,8 +666,14 @@ class Chats:
                     log(f'@{handle}: поиск постов — Telegram просит паузу {exc.seconds} с')
                     return
                 except errors.RPCError as exc:
-                    log(f'@{handle}: поиск постов «{query}» недоступен ({type(exc).__name__})')
-                    return
+                    if 'Premium' in type(exc).__name__ or 'PREMIUM' in str(exc):
+                        g.discovery.put(f'posts_premium:{handle}', '1')
+                        log(f'@{handle}: поиск постов только с Premium — ищу каналы и чаты по названию')
+                    else:
+                        log(f'@{handle}: поиск постов «{query}» недоступен ({type(exc).__name__})')
+            if g.discovery.get(f'posts_premium:{handle}'):
+                await self.topic_search(handle, client, query)
+                return
             added = self.add_channels(handle, res.chats, 'тема', TOPIC_MIN)
             log(f'@{handle}: поиск постов «{query}» — новых каналов {len(added)}'
                 + (': ' + ', '.join(added[:8]) if added else '') + f' · каналов в запасе {self.channels_left(handle)}')

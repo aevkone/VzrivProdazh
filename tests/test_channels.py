@@ -38,6 +38,10 @@ class Fake:
         self.calls.append(type(req).__name__)
         if isinstance(req, functions.channels.CheckSearchPostsFloodRequest):
             return SimpleNamespace(query_is_free=self.free, remains=0 if not self.free else 5)
+        if isinstance(req, functions.channels.SearchPostsRequest) and getattr(self, 'premium', False):
+            raise errors.PremiumAccountRequiredError(request=None)
+        if isinstance(req, functions.contacts.SearchRequest):
+            return SimpleNamespace(chats=[chan(30, 'family_tree_ch', 2000), chan(31, 'rod_chat', 900, 'Генеалогия', False)])
         if isinstance(req, functions.channels.SearchPostsRequest):
             ok(req.allow_paid_stars is None, 'платный поиск не используется')
             return SimpleNamespace(chats=[chan(10, 'rod_history', 800), chan(11, 'tiny', 50),
@@ -101,6 +105,15 @@ async def main():
     n = c.calls.count('SearchPostsRequest')
     await g.chats.find_channels('main_acc')
     ok(c.calls.count('SearchPostsRequest') == n, 'без бесплатных запросов поиск постов не идёт')
+    # Без Premium: поиск постов недоступен → тематический поиск по названию.
+    c.free = True
+    c.premium = True
+    g.discovery.put('channels_search:main_acc', '{}')
+    await g.chats.find_channels('main_acc')
+    ok(g.discovery.get('posts_premium:main_acc') == '1', 'отсутствие Premium запомнено')
+    names = {r[0] for r in g.ledger.db.execute('SELECT name FROM channel_pool')}
+    pool = set(g.chats.pool('main_acc'))
+    ok('family_tree_ch' in names and 'rod_chat' in pool, 'по названию: канал в каналы, чат — в очередь чатов')
     print('ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ: каналы и комментаторы')
 
 
