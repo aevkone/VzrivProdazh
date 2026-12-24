@@ -25,11 +25,15 @@ def person(i, name, stories=True, **kw):
 
 class Fake:
     def __init__(self):
-        self.calls = []; self.flood = None; self.hidden = set()
+        self.calls = []; self.flood = None; self.hidden = set(); self.dialog_chats = []
         self.members = [person(0, 'biz_anna'), person(1, 'biz_boris', stories=False), person(2, 'shop_bot', bot=True),
                         person(3, 'hidden_one'), person(4, None), person(5, 'biz_vera'), person(6, 'biz_gleb')]
 
     def is_connected(self): return True
+
+    async def iter_dialogs(self, limit=None):
+        for e in self.dialog_chats:
+            yield type('D', (), {'entity': e})()
 
     async def get_me(self): return types.User(id=1, username='main_acc', access_hash=1)
 
@@ -123,6 +127,17 @@ async def main():
     n = len(c.calls)
     await run()
     ok(len(c.calls) == n, 'дневной лимит людей останавливает выгрузку')
+    # Чат, в который вступили с телефона, находится без поиска по @имени и без вступления.
+    g.chats.count('main_acc', people=-10 ** 6)
+    g.chats.dialogs_at.clear()
+    c.dialog_chats = [types.Channel(id=66, title='p', photo=types.ChatPhotoEmpty(), date=None, access_hash=6,
+                                    megagroup=True, username='Phone_Chat')]
+    (TMP / 'chats.txt').write_text('@unknown_chat\n@phone_chat\n', 'utf-8')
+    used = g.resolve_state(1)[1]; joins = c.calls.count('JoinChannelRequest')
+    await run()
+    r = g.chats.rows('main_acc')['phone_chat']
+    ok(r['status'] == 'вступили' and r['cid'] == 66, 'чат с телефона найден в списке чатов')
+    ok(g.resolve_state(1)[1] == used and c.calls.count('JoinChannelRequest') == joins, 'без поиска и без вступления')
     print('ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ: выгрузка из чатов')
 
 

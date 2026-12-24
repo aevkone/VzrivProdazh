@@ -60,6 +60,8 @@ class Chats:
         self.db = gateway.ledger.db
         self.block = {}       # аккаунт → время, до которого выгрузка отложена (ограничение Telegram)
         self.last = {}
+        self.dialogs = {}
+        self.dialogs_at = {}
         with self.db:
             self.db.execute('CREATE TABLE IF NOT EXISTS chat_harvest(handle TEXT, chat TEXT, status TEXT, cid INTEGER, '
                             'chash INTEGER, offset INTEGER, taken INTEGER, seen INTEGER, at INTEGER, '
@@ -128,20 +130,24 @@ class Chats:
         if day['people'] >= people:
             return
         rows = self.rows(handle)
-        chat = next((c for c in chats if rows.get(c, {}).get('status', 'ждёт') in ('ждёт', 'вступили')), None)
+        uid, client = g.clients[handle]
+        waiting = [c for c in chats if rows.get(c, {}).get('status', 'ждёт') == 'ждёт']
+        joined = [c for c in chats if rows.get(c, {}).get('status') == 'вступили']
+        if waiting:
+            await self.from_dialogs(handle, client, waiting[0])   # обновить список чатов (не чаще раза в час)
+        mine = [c for c in waiting if c in self.dialogs.get(handle, {})]
+        chat = next(iter(joined + mine + waiting), None)
         if chat is None:
             return
         row = rows.get(chat, dict(status='ждёт', cid=None, chash=None, offset=0, taken=0, seen=0))
-        if row['status'] == 'ждёт' and day['joins'] >= joins:
-            return
-        uid, client = g.clients[handle]
+        can_join = day['joins'] < joins
         self.last[handle] = now
         async with g.lock:
             if not g.ready(handle):
                 return
             try:
                 if row['status'] == 'ждёт':
-                    await self.join(handle, uid, client, chat, row)
+                    await self.join(handle, uid, client, chat, row, can_join)
                 else:
                     await self.page(handle, uid, client, chat, row, people - day['people'])
             except errors.FloodWaitError as exc:
@@ -153,10 +159,19 @@ class Chats:
                 self.block[handle] = now + 24 * 3600
                 log(f'@{handle}: чаты — ограничение Telegram ({type(exc).__name__}), выгрузка остановлена на сутки')
 
-    async def join(self, handle, uid, client, chat, row):
+    async def join(self, handle, uid, client, chat, row, can_join=True):
         g = self.g
         if row['cid'] is None:
-            if g.resolves_left(uid, handle) <= 0:
+            ent = await self.from_dialogs(handle, client, chat)
+            if ent is not None:
+                if not ent.megagroup:
+                    self.save(handle, chat, status='не группа')
+                    return
+                self.save(handle, chat, status='вступили', cid=ent.id, chash=ent.access_hash)
+                log(f'@{handle}: @{chat} найден среди ваших чатов (вступили с телефона)')
+                await self.quiet(client, ent.id, ent.access_hash)
+                return
+            if not can_join or g.resolves_left(uid, handle) <= 0:
                 return
             g.spend_resolve(uid)
             try:
@@ -173,6 +188,8 @@ class Chats:
             if not ent.left:
                 self.save(handle, chat, status='вступили', cid=ent.id, chash=ent.access_hash)
                 return
+        if not can_join:
+            return
         peer = types.InputChannel(row['cid'], row['chash'])
         try:
             await client(functions.channels.JoinChannelRequest(peer))
@@ -188,15 +205,32 @@ class Chats:
         self.count(handle, joins=1)
         self.save(handle, chat, status='вступили', cid=row['cid'], chash=row['chash'])
         log(f'@{handle}: вступили в @{chat}')
-        # Тишина для владельца: уведомления выключены, чат в архиве. Сбой здесь не мешает выгрузке.
+        await self.quiet(client, row['cid'], row['chash'])
+
+    async def quiet(self, client, cid, chash):
+        """Тишина для владельца: уведомления выключены, чат в архиве. Сбой здесь не мешает выгрузке."""
         try:
             await client(functions.account.UpdateNotifySettingsRequest(
-                types.InputNotifyPeer(types.InputPeerChannel(row['cid'], row['chash'])),
+                types.InputNotifyPeer(types.InputPeerChannel(cid, chash)),
                 types.InputPeerNotifySettings(mute_until=2 ** 31 - 1)))
             await client(functions.folders.EditPeerFoldersRequest(
-                [types.InputFolderPeer(types.InputPeerChannel(row['cid'], row['chash']), folder_id=1)]))
+                [types.InputFolderPeer(types.InputPeerChannel(cid, chash), folder_id=1)]))
         except errors.RPCError:
             pass
+
+    async def from_dialogs(self, handle, client, chat):
+        """Чат, в который владелец вступил с телефона: берём из списка чатов, без поиска по @имени.
+        Список чатов читается не чаще раза в час."""
+        now = time.time()
+        if now - self.dialogs_at.get(handle, 0) > 3600:
+            self.dialogs_at[handle] = now
+            found = {}
+            async for d in client.iter_dialogs(limit=1000):
+                e = d.entity
+                if isinstance(e, types.Channel) and e.username and e.access_hash is not None:
+                    found[e.username.lower()] = e
+            self.dialogs[handle] = found
+        return self.dialogs.get(handle, {}).get(chat)
 
     async def page(self, handle, uid, client, chat, row, room):
         g = self.g
