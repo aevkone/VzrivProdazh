@@ -404,7 +404,8 @@ class Chats:
             elif u.min or u.access_hash is None:
                 reason = 'нет ключа доступа'
             elif u.stories_unavailable or not (recent(u) or has_stories(u) or u.id in active):
-                reason = 'давно не заходили'
+                kind = 'без статуса' if u.status is None else type(u.status).__name__.replace('UserStatus', '')
+                reason = f'давно не заходили ({kind})'
             else:
                 fresh.append((name, u))
                 skip.add(name)
