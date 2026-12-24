@@ -5,8 +5,8 @@
 (правило «незнакомые только после одобрения владельца»).
 
 Рабочий аккаунт медленно вступает в чат (без сообщений, уведомления выключены, чат в архиве),
-затем читает список участников страницами по 200. Берём людей с @именем, заходивших в Telegram
-за последний месяц (у кого истории прямо сейчас — первыми), без ботов, исключений и тех, кто уже в работе.
+затем читает список участников страницами по 200. Берём всех людей с @именем (статус «был в сети» не учитываем;
+у кого истории прямо сейчас — первыми), без ботов, исключений и тех, кто уже в работе.
 Участник сохраняется вместе с ключом доступа (user_peers), поэтому визит к нему не тратит
 дневной лимит поиска по @имени. Человек закреплён за аккаунтом, который его выгрузил.
 
@@ -388,7 +388,7 @@ class Chats:
         self.save(handle, chat, status='готово' if done else 'вступили', offset=offset,
                   taken=row['taken'] + len(fresh), seen=row['seen'] + len(users))
         log(f'@{handle}: @{chat} — прочитано {offset} из {res.count}, взято {len(fresh)} (с историями сейчас {sum(has_stories(u) for _, u in fresh)})'
-              + (f' · отсеяно: {self.why}' if self.why else '') + (' · чат пройден' if done else ''))
+              + (f' · {self.why}' if self.why else '') + (' · чат пройден' if done else ''))
 
     def pick(self, users, skip, active=()):
         fresh = []
@@ -403,10 +403,9 @@ class Chats:
                 reason = 'боты и служебные'
             elif u.min or u.access_hash is None:
                 reason = 'нет ключа доступа'
-            elif u.stories_unavailable or not (recent(u) or has_stories(u) or u.id in active):
-                kind = 'без статуса' if u.status is None else type(u.status).__name__.replace('UserStatus', '')
-                reason = f'давно не заходили ({kind})'
-            else:
+            else:   # статус «был в сети» и метку «истории недоступны» не учитываем — проверит визит
+                if u.stories_unavailable:
+                    why['взяты с меткой «истории недоступны»'] = why.get('взяты с меткой «истории недоступны»', 0) + 1
                 fresh.append((name, u))
                 skip.add(name)
                 continue
@@ -445,7 +444,7 @@ class Chats:
         self.save(handle, chat, status='готово' if done else row['status'], offset=offset,
                   taken=row['taken'] + len(fresh), seen=seen)
         log(f'@{handle}: {self.label(chat)} — сообщений просмотрено {seen}, авторов {len(users)}, взято {len(fresh)} (с историями сейчас {sum(has_stories(u) for _, u in fresh)})'
-            + (f' · отсеяно: {self.why}' if self.why else '') + (' · чат пройден' if done else ''))
+            + (f' · {self.why}' if self.why else '') + (' · чат пройден' if done else ''))
 
     def add(self, handle, uid, chat, fresh):
         """В расписание «Из поиска» (found), с ключом доступа — без поиска по @имени."""

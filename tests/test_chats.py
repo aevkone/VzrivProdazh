@@ -135,16 +135,16 @@ async def main():
 
     await run()
     peers = dict(g.ledger.db.execute('SELECT author,hash FROM user_peers WHERE owner=1'))
-    ok(set(peers) == {'biz_anna'}, 'взят живой человек (не бот, не исключение, без @имени и без статуса — нет)')
+    ok(set(peers) == {'biz_anna', 'biz_boris'}, 'взяты люди с @именем, статус не важен (не бот, не исключение, без @имени — нет)')
     await run()
     peers = dict(g.ledger.db.execute('SELECT author,hash FROM user_peers WHERE owner=1'))
-    ok(set(peers) == {'biz_anna', 'biz_vera', 'biz_gleb', 'biz_dina'} and peers['biz_vera'] == 505,
-       'вторая страница: заходивший недавно без историй тоже взят, ключ доступа сохранён')
+    ok({'biz_vera', 'biz_gleb', 'biz_dina'} <= set(peers) and peers['biz_vera'] == 505,
+       'вторая страница, ключ доступа сохранён')
     await run()
     peers = dict(g.ledger.db.execute('SELECT author,hash FROM user_peers WHERE owner=1'))
-    ok('biz_long' not in peers, '«был давно» — не берём')
+    ok('biz_long' in peers, '«был давно» тоже берём — статус не учитываем')
     ok(g.chats.rows('main_acc')['biz_chat']['status'] == 'готово', 'чат пройден до конца')
-    ok(set(g.jobs['found']['authors']) == {'biz_anna', 'biz_vera', 'biz_gleb', 'biz_dina'}, 'люди в расписании «Из поиска»')
+    ok(set(g.jobs['found']['authors']) == {'biz_anna', 'biz_boris', 'biz_vera', 'biz_gleb', 'biz_dina', 'biz_long'}, 'люди в расписании «Из поиска»')
     ok(all(g.assign[n] == 'main_acc' for n in peers), 'закреплены за выгрузившим аккаунтом')
     used = g.resolve_state(1)[1]
     ok(used == 4, 'поиск по @имени потрачен только на четыре чата, не на людей')
@@ -185,8 +185,8 @@ async def main():
     await run()
     r = g.chats.rows('main_acc')['phone_chat']
     peers = {a for (a,) in g.ledger.db.execute('SELECT author FROM user_peers')}
-    ok('talk_ira' in peers and 'year_post' in peers and 'talk_oleg' not in peers and 'ancient_post' not in peers,
-       'авторы за год взяты; без статуса и старше года — нет')
+    ok('talk_ira' in peers and 'year_post' in peers and 'talk_oleg' in peers and 'ancient_post' not in peers,
+       'авторы за год взяты, статус не важен; старше года — нет')
     ok('just_wrote' in peers, 'писал в чат за месяц — считается заходившим, даже без статуса')
     ok(r['status'] == 'готово', 'дошли до сообщений старше года — чат пройден')
     ok('ReadHistoryRequest' not in c.calls, 'сообщения не отмечаются прочитанными')
