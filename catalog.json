@@ -5094,6 +5094,324 @@
       "title": "Салоны красоты Москвы — чат",
       "kind": "group",
       "query": "малый бизнес, бьюти-услуги, Москва"
+    },
+    {
+      "name": "search_smm",
+      "title": "Ищу СММ — вакансии",
+      "kind": "channel",
+      "query": "маркетинг, рилс, монтаж Reels, ИИ-видео"
+    },
+    {
+      "name": "copywriters_job",
+      "title": "Мастерская копирайта — вакансии",
+      "kind": "channel",
+      "query": "рилс, сценарии, короткие видео, вакансии"
+    },
+    {
+      "name": "polyaluzjob",
+      "title": "Фрилансики",
+      "kind": "channel",
+      "query": "маркетинг, видеопродакшн, дизайн, вакансии"
+    },
+    {
+      "name": "golubin_channel",
+      "title": "Заявки для фрилансеров — Golubin",
+      "kind": "channel",
+      "query": "рилс, монтаж, ИИ-видео, подрядчики"
+    },
+    {
+      "name": "vacanciesrus",
+      "title": "Digital вакансии в Telegram",
+      "kind": "channel",
+      "query": "маркетинг, вакансии, маркетплейсы, онлайн-продажи"
+    },
+    {
+      "name": "mop_school",
+      "title": "Вакансии для менеджеров по продажам",
+      "kind": "channel",
+      "query": "малый бизнес, продажи, маркетплейсы, удалённая работа"
+    },
+    {
+      "name": "rtschool",
+      "title": "Школа RT",
+      "kind": "channel",
+      "query": "онлайн-школы, видеопроизводство, монтаж, журналистика"
+    },
+    {
+      "name": "gorevych",
+      "title": "Саша Горевич — продюсирование",
+      "kind": "channel",
+      "query": "продюсеры, онлайн-школы, запуск курса, продажи"
+    },
+    {
+      "name": "alexandralaww",
+      "title": "Юрист онлайн-бизнеса",
+      "kind": "channel",
+      "query": "онлайн-школы, юридические услуги, лицензирование, авторское право"
+    },
+    {
+      "name": "senzaria_soul_art",
+      "title": "SENZARIA — школа декора",
+      "kind": "channel",
+      "query": "онлайн-школы, декор, дизайн интерьера"
+    },
+    {
+      "name": "lagutalaguta",
+      "title": "Лагута Лагута",
+      "kind": "channel",
+      "query": "онлайн-школы, дизайн интерфейсов, обучение дизайнеров"
+    },
+    {
+      "name": "mikhaildashkiev",
+      "title": "Михаил Дашкиев — бизнес и ИИ",
+      "kind": "channel",
+      "query": "предприниматели, управление бизнесом, искусственный интеллект"
+    },
+    {
+      "name": "bashkirovtalks",
+      "title": "Bashkirov & Growth",
+      "kind": "channel",
+      "query": "предприниматели, маркетинг, запуск продуктов, международные рынки"
+    },
+    {
+      "name": "mb_orb56",
+      "title": "Мой бизнес 56 — Оренбуржье",
+      "kind": "channel",
+      "query": "малый бизнес, самозанятые, обучение, Оренбург"
+    },
+    {
+      "name": "moibiz36",
+      "title": "Мой бизнес — Воронежская область",
+      "kind": "channel",
+      "query": "предприниматели, малый бизнес, поддержка бизнеса, Воронеж"
+    },
+    {
+      "name": "franshiza_info",
+      "title": "Франшиза Инфо",
+      "kind": "channel",
+      "query": "предприниматели, франчайзинг, франчайзи, открытие филиала"
+    },
+    {
+      "name": "chef2chef",
+      "title": "Chef2chef — для поваров",
+      "kind": "channel",
+      "query": "малый бизнес, ресторанный бизнес, мастер-классы, фестивали"
+    },
+    {
+      "name": "ligamac",
+      "title": "LIGA — центр мебельной экспертизы",
+      "kind": "channel",
+      "query": "предприниматели, мебельное производство, оборудование"
+    },
+    {
+      "name": "egger_ru",
+      "title": "Лучшее из дерева — ЭГГЕР",
+      "kind": "channel",
+      "query": "малый бизнес, мебель, производство, дизайн интерьеров"
+    },
+    {
+      "name": "artplay_mos",
+      "title": "ARTPLAY Moscow",
+      "kind": "channel",
+      "query": "малый бизнес, дизайн, архитектура, выставки, Москва"
+    },
+    {
+      "name": "verklov_dom",
+      "title": "VERKLOV. ДОМ",
+      "kind": "channel",
+      "query": "малый бизнес, творческие мастерские, ярмарки, искусство"
+    },
+    {
+      "name": "sellerx",
+      "title": "SellerX — всё о маркетплейсах",
+      "kind": "channel",
+      "query": "маркетинг, продавцы, Wildberries, Ozon"
+    },
+    {
+      "name": "marlin_log",
+      "title": "MARLIN — доставка из Китая",
+      "kind": "channel",
+      "query": "малый бизнес, маркетплейсы, импорт, фулфилмент"
+    },
+    {
+      "name": "beauty_hr_moscow",
+      "title": "Бьюти-вакансии и трудоустройство",
+      "kind": "channel",
+      "query": "малый бизнес, салоны красоты, мастера, вакансии"
+    },
+    {
+      "name": "minsk_job",
+      "title": "Работа в Минске",
+      "kind": "channel",
+      "query": "малый бизнес, Беларусь, Минск, салоны красоты, маркетплейсы"
+    },
+    {
+      "name": "planetamed",
+      "title": "ПланетаМед — клиника сложного диагноза",
+      "kind": "channel",
+      "query": "маркетинг, клиники, запись клиентов, консультации"
+    },
+    {
+      "name": "zubnietexnikitelegram",
+      "title": "Зубные техники",
+      "kind": "channel",
+      "query": "малый бизнес, стоматология, зуботехнические лаборатории, обучение"
+    },
+    {
+      "name": "ec_lumus",
+      "title": "LUMUS — обучение стоматологов",
+      "kind": "channel",
+      "query": "предприниматели, стоматология, семинары, Кемерово"
+    },
+    {
+      "name": "stomatorg",
+      "title": "Stomatorg",
+      "kind": "channel",
+      "query": "маркетинг, стоматология, выставки, оборудование"
+    },
+    {
+      "name": "dr_mukhamadiev",
+      "title": "Дамир Мухамадиев — стоматология",
+      "kind": "channel",
+      "query": "онлайн-школы, стоматология, видеоуроки, обучение врачей"
+    },
+    {
+      "name": "vsedev",
+      "title": "Найди своего психолога",
+      "kind": "channel",
+      "query": "психологи, консультации, частная практика"
+    },
+    {
+      "name": "vindekers",
+      "title": "Ольга Виндекер — ИПСИКО",
+      "kind": "channel",
+      "query": "психологи, обучение, тренинги, консультирование"
+    },
+    {
+      "name": "oppl_congress",
+      "title": "Конгресс русскоязычных психотерапевтов и психологов",
+      "kind": "channel",
+      "query": "психологи, психотерапия, конгрессы, мастер-классы"
+    },
+    {
+      "name": "anatomyfitnessby",
+      "title": "Anatomy Fitness",
+      "kind": "channel",
+      "query": "малый бизнес, Беларусь, фитнес, обучение тренеров"
+    },
+    {
+      "name": "polestarpilates_russia",
+      "title": "Polestar Пилатес Россия",
+      "kind": "channel",
+      "query": "онлайн-школы, пилатес, фитнес, подготовка инструкторов"
+    },
+    {
+      "name": "practica_center",
+      "title": "Центр ПРАКТИКА Елены Волковой",
+      "kind": "channel",
+      "query": "онлайн-школы, обучение тренеров, двигательная терапия"
+    },
+    {
+      "name": "moreonfitness",
+      "title": "Мореон Фитнес и СПА",
+      "kind": "channel",
+      "query": "маркетинг, фитнес, абонементы, локальные услуги"
+    },
+    {
+      "name": "prroomkz",
+      "title": "PR room — Казахстан",
+      "kind": "channel",
+      "query": "маркетинг, пиар, форумы, креативные индустрии, Астана"
+    },
+    {
+      "name": "qaz_it_events",
+      "title": "IT Events KZ — Code Union",
+      "kind": "channel",
+      "query": "предприниматели, Казахстан, стартапы, бизнес-мероприятия"
+    },
+    {
+      "name": "connect_moscow",
+      "title": "Moscow — Connect Community",
+      "kind": "channel",
+      "query": "предприниматели, инвесторы, нетворкинг, Москва, ОАЭ"
+    },
+    {
+      "name": "entspace",
+      "title": "EntSpace — Фабрика единорогов",
+      "kind": "channel",
+      "query": "предприниматели, развитие бизнеса, деловые мероприятия, Дубай"
+    },
+    {
+      "name": "economyofarmenia",
+      "title": "Economy of Armenia",
+      "kind": "channel",
+      "query": "предприниматели, Армения, деловые встречи, экономика"
+    },
+    {
+      "name": "traniorealestate",
+      "title": "Tranio — зарубежная недвижимость",
+      "kind": "channel",
+      "query": "предприниматели, недвижимость, инвестиции"
+    },
+    {
+      "name": "dzen_rieltor",
+      "title": "Дзен риелтор",
+      "kind": "channel",
+      "query": "малый бизнес, недвижимость, новостройки, юг России"
+    },
+    {
+      "name": "filipovinvest",
+      "title": "Filipov Capital",
+      "kind": "channel",
+      "query": "предприниматели, коммерческая недвижимость, арендный бизнес"
+    },
+    {
+      "name": "sergeidubinets",
+      "title": "Свой человек в Турции",
+      "kind": "channel",
+      "query": "малый бизнес, недвижимость, онлайн-показы, Турция"
+    },
+    {
+      "name": "smotridubai",
+      "title": "Дмитрий Мельников — недвижимость Дубая",
+      "kind": "channel",
+      "query": "предприниматели, недвижимость, аналитика, ОАЭ"
+    },
+    {
+      "name": "ageevarealestate",
+      "title": "Международная недвижимость — Татьяна Агеева",
+      "kind": "channel",
+      "query": "предприниматели, недвижимость, ОАЭ, Таиланд"
+    },
+    {
+      "name": "directlana",
+      "title": "Спросите Лану — Пхукет",
+      "kind": "channel",
+      "query": "малый бизнес, Таиланд, Пхукет, недвижимость, аренда"
+    },
+    {
+      "name": "sabay_property",
+      "title": "Sabay Property — недвижимость Пхукета",
+      "kind": "channel",
+      "query": "малый бизнес, Таиланд, недвижимость, новостройки"
+    },
+    {
+      "name": "dental_online_chat",
+      "title": "Зубной техник — чат",
+      "kind": "group",
+      "query": "малый бизнес, стоматология, зубные техники, профессиональный чат"
+    },
+    {
+      "name": "moscow_connect",
+      "title": "Moscow.Connect.Party",
+      "kind": "group",
+      "query": "предприниматели, Москва, бизнес-встречи, нетворкинг"
+    },
+    {
+      "name": "wolo_pro",
+      "title": "WoLo — международные услуги",
+      "kind": "channel",
+      "query": "предприниматели, Армения, открытие компаний, ИП"
     }
   ]
 }
