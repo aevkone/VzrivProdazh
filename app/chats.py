@@ -142,11 +142,15 @@ class Chats:
         if waiting:
             await self.from_dialogs(handle, client, waiting[0])   # обновить список чатов (не чаще раза в час)
         mine = [c for c in waiting if c in self.dialogs.get(handle, {})]
-        chat = next(iter(joined + mine + waiting + slow), None)
+        can_join = day['joins'] < joins
+        probes = PROBE_DAY // (2 if g.fresh(handle) else 1)
+        can_probe = can_join and day.get('probes', 0) < probes and g.resolves_left(uid, handle) > 0
+        # Чат из очереди берём, только если сегодня с ним можно что-то сделать; иначе — чтение сообщений.
+        ready = [c for c in waiting if c not in mine and can_join and (rows.get(c, {}).get('cid') or can_probe)]
+        chat = next(iter(joined + mine + ready + slow), None)
         if chat is None:
             return
         row = rows.get(chat, dict(status='ждёт', cid=None, chash=None, offset=0, taken=0, seen=0))
-        can_join = day['joins'] < joins
         self.last[handle] = now
         async with g.lock:
             if not g.ready(handle):
