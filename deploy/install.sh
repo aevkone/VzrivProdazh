@@ -35,6 +35,8 @@ cd "$base"
 runuser -u vzriv -- "$base/venv/bin/python" -B deploy/test_deploy.py
 systemd-analyze verify "$base"/deploy/systemd/vzriv-*
 install -m 644 deploy/systemd/vzriv-* /etc/systemd/system/
+install -d -m 755 /etc/needrestart/conf.d
+install -m 644 deploy/needrestart/vzriv.conf /etc/needrestart/conf.d/vzriv.conf
 systemctl daemon-reload
 echo 'Службы установлены, автозапуск выключен. Для проверки связи без входа:'
 echo 'runuser -u vzriv -- /opt/vzriv/venv/bin/python -B /opt/vzriv/deploy/check_link.py'

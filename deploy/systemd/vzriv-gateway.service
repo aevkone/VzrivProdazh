@@ -2,8 +2,9 @@
 Description=Взрыв продаж — постоянное подключение
 Wants=network-online.target
 After=network-online.target
-StartLimitIntervalSec=1h
-StartLimitBurst=3
+# Без предела перезапусков: служба не должна умирать насовсем.
+# Частые падения не бьют по Telegram: задержка растёт от 30 с до 30 мин.
+StartLimitIntervalSec=0
 ConditionPathExists=/opt/vzriv/data/telegram.env
 ConditionPathExistsGlob=/opt/vzriv/data/sessions/*.session
 
@@ -16,6 +17,8 @@ Environment=TZ=Europe/Moscow VZRIV_DATA=/opt/vzriv/data VZRIV_PANEL_PORTS=18764,
 ExecStart=/usr/bin/flock -F -n -E 75 /opt/vzriv/data/gateway.lock /opt/vzriv/venv/bin/python -B /opt/vzriv/app/gateway.py serve --headless
 Restart=always
 RestartSec=30s
+RestartSteps=6
+RestartMaxDelaySec=30min
 RestartPreventExitStatus=75
 TimeoutStopSec=60s
 NoNewPrivileges=yes

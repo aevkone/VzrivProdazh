@@ -111,8 +111,20 @@ async def main():
     ok('worker' not in g.paused, 'две непредвиденные ошибки: аккаунт работает')
     g.held.clear(); g.jobs['anton']['authors']['carl_three'] = 0
     await g.tick('worker')
-    ok('worker' in g.paused, 'третья за час: пауза')
+    ok('worker' not in g.paused and g.held.get('worker', 0) > time.monotonic() + gw.ODD_HOLD - 60,
+       'третья за час: перерыв 2 ч без остановки')
     c.get_me = orig
+
+    # ограничение Telegram: короткое — перерыв и продолжение, долгое и PeerFlood — пауза
+    g.held.clear()
+    g.limit('worker', errors.FloodWaitError(request=None, capture=48))
+    ok('worker' not in g.paused and g.held.get('worker', 0) > time.monotonic() + gw.SHORT_HOLD - 60,
+       'FloodWait 48 с: перерыв 10 мин, продолжение без владельца')
+    g.held.clear()
+    g.limit('worker', errors.FloodWaitError(request=None, capture=200))
+    ok('worker' not in g.paused and g.held.get('worker', 0) > time.monotonic() + 1990, 'FloodWait 200 с: перерыв в 10 раз дольше')
+    g.limit('worker', errors.PeerFloodError(request=None))
+    ok('worker' in g.paused, 'PeerFlood: пауза до решения владельца')
 
     # пауза и расписание переживают перезапуск; resume возвращает расписание
     g2 = gw.Gateway(Ledger(str(TMP / 'activity.sqlite3')))

@@ -101,7 +101,10 @@ class Deploy(unittest.IsolatedAsyncioTestCase):
         self.assertIn('flock -F -n -E 75', gateway_unit)
         self.assertIn('RestartPreventExitStatus=75', gateway_unit)
         self.assertIn('VZRIV_PANEL_PORTS=18764,18765', gateway_unit)
-        self.assertIn('StartLimitBurst=3', gateway_unit)
+        self.assertIn('StartLimitIntervalSec=0', gateway_unit)
+        self.assertIn('RestartMaxDelaySec=30min', gateway_unit)
+        nr = (BASE / 'deploy' / 'needrestart' / 'vzriv.conf').read_text()
+        self.assertIn('vzriv-gateway', nr)
         self.assertFalse((units / 'vzriv-gateway.timer').exists())
         self.assertEqual(len(list(units.glob('*.timer'))), 2)
         for name in ('backup', 'batches'):

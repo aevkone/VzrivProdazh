@@ -49,6 +49,9 @@ SCAN_BATCH = 100
 NO_STORY_WAIT = 6*3600  # без новой истории следующий визит — не раньше; пакетная проверка позовёт раньше
 SESSIONS_EVERY = 6*3600  # раз в 6 ч сверяем список устройств аккаунта
 OTHER_ACTIVE = 2*3600    # копия программы, активная за последние 2 ч, — второй экземпляр
+SHORT_FLOOD = 300       # ограничение Telegram до 5 мин — без остановки: выдерживаем в 10 раз дольше
+SHORT_HOLD = 600        # и не меньше 10 минут
+ODD_HOLD = 2*3600       # три непредвиденные ошибки за час — перерыв 2 ч вместо остановки
 FRESH_HOURS = 72         # после нового входа 3 суток — половинная скорость
 REVOKED = 'Telegram отключил сеанс (вход признан подозрительным). Нужен повторный вход'
 HIDE_EVERY = 300         # «Скрыть мои истории от»: не чаще одного человека в 5 мин, поиск — из дневного лимита
@@ -559,7 +562,7 @@ class Gateway:
 
     def read_limit(self,handle,exc,stage):
         if not self.managed:
-            self.pause(handle)
+            self.limit(handle,exc)
             return
         self.pipeline.policy.limit(exc,stage)
         # Discard scheduled writes. Never replay a reaction after a pause.
@@ -816,6 +819,15 @@ class Gateway:
                 self.read_limit(handle,exc,'Запрос из панели')
                 raise Problem(self.read_blocked() or 'Профиль приостановлен. Проверьте подключение.')
 
+    def limit(self,handle,exc):
+        """Ограничение Telegram. Короткое (до 5 минут) выдерживаем в 10 раз дольше и продолжаем сами;
+        долгое и PeerFlood — пауза до решения владельца."""
+        secs=getattr(exc,'seconds',0) or 0
+        if isinstance(exc,errors.FloodWaitError) and 0<secs<=SHORT_FLOOD:
+            self.hold(handle,max(SHORT_HOLD,secs*10),f'Telegram попросил паузу {secs} с — продолжу сам')
+            return
+        self.pause(handle,f'Ограничение Telegram {type(exc).__name__} {secs or ""}'.strip())
+
     def pause(self,handle,reason='Проверьте журнал'):
         self.paused.add(handle)
         self.link_status[handle]='Аккаунт приостановлен. Проверьте журнал.'
@@ -1001,7 +1013,7 @@ class Gateway:
                     return
                 job['status']=f'@{author} · визит {step} из {VISITS} · отправлено {count} · проверить {skipped}'
             except (errors.FloodWaitError,errors.PeerFloodError) as exc:
-                self.pause(handle,f'Ограничение Telegram {type(exc).__name__} {getattr(exc,"seconds","")}'.strip())
+                self.limit(handle,exc)
             except Missing:
                 log(f'@{author}: такого @имени больше нет — убран из расписания')
                 self.update_due(author,0)
@@ -1024,7 +1036,8 @@ class Gateway:
                     job['authors'][author]=time.time()+1800
                 self.oddities=[t for t in self.oddities if t>time.time()-3600]+[time.time()]
                 if len(self.oddities)>=3:
-                    self.pause(handle,'Три непредвиденные ошибки за час')
+                    self.oddities=[]
+                    self.hold(handle,ODD_HOLD,'Три непредвиденные ошибки за час. Продолжу через 2 часа')
                 else:
                     self.hold(handle,600,'Непредвиденная ошибка. Повтор через 10 минут.')
             finally:

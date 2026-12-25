@@ -144,9 +144,9 @@ class Discovery:
             handle=self.get('sender')
             try:
                 await asyncio.wait_for(self.scan(g,channel),45)
-            except (errors.FloodWaitError,errors.PeerFloodError):
-                g.pause(handle)
-                self.status='Остановлено из-за ограничения Telegram'
+            except (errors.FloodWaitError,errors.PeerFloodError) as exc:
+                g.limit(handle,exc)
+                self.status='Ограничение Telegram, см. журнал'
             except (asyncio.TimeoutError,OSError,errors.ServerError):
                 self.status='Нет связи. Следующая проверка через пять минут.'
             except Exception:
