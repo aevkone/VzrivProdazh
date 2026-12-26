@@ -104,9 +104,14 @@ async def main():
     g.scan_ok['main_acc'] = 0; g.scan_last['main_acc'] = 0
     await g.scan_stories('main_acc')
     ok(job['authors']['person_03'] <= time.time(), 'человек с новой историей — визит сразу')
+    for n in job['authors']:
+        if n != 'person_03':
+            job['authors'][n] = 0      # у остальных срок давно подошёл — всё равно первым идёт найденный
+    ok(g.choose('main_acc', time.time())[1] == 'person_03', 'найденный проверкой — вне очереди')
     for _ in range(5):
         await g.tick('main_acc')
-    ok(c.story_calls == ['person_03'], f'визит только к нему: {c.story_calls}')
+    ok(c.story_calls[:1] == ['person_03'], f'первый визит — к нему: {c.story_calls}')
+    ok('person_03' not in g.hot, 'после визита — обычная очередь')
     sent = g.ledger.db.execute("SELECT COUNT(*) FROM reactions WHERE status='sent'").fetchone()[0]
     ok(sent == 1, 'реакция поставлена')
 

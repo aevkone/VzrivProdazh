@@ -137,6 +137,7 @@ class Gateway:
         self.scan_block={}    # аккаунт → до какого времени пакетная проверка отложена
         self.scan_last={}     # аккаунт → время последней пакетной проверки (в том числе в режиме сверки)
         self.scan_seen={}     # человек → (последняя история по пакетной проверке, когда)
+        self.hot={}           # @имя → когда пакетная проверка нашла у него новую историю: такие идут первыми
         with db:
             db.execute('CREATE TABLE IF NOT EXISTS assignments(author TEXT PRIMARY KEY, handle TEXT NOT NULL, at INTEGER)')
             db.execute('CREATE TABLE IF NOT EXISTS accounts(handle TEXT PRIMARY KEY, added INTEGER)')
@@ -375,6 +376,7 @@ class Gateway:
                     continue
                 if top>last.get(pid,0):
                     job['authors'][author]=min(job['authors'][author],now)
+                    self.hot[author]=now
                     with self.ledger.db:   # снять короткое ожидание «заглянуть через 30 минут», перерыв между визитами не трогать
                         self.ledger.db.execute('UPDATE schedule SET due=? WHERE peer=? AND due<=?',(int(now),pid,int(now+RECHECK)))
                     fresh+=1
@@ -966,6 +968,10 @@ class Gateway:
                     continue
                 if t<=now and (owner==handle or (owner is None and weight(handle)<=lightest)):
                     choices.append((job,n))
+        # У кого пакетная проверка нашла свежую историю — первыми, по порядку находки (история живёт сутки).
+        hot=[c for c in choices if self.hot.get(c[1],0)>now-20*3600]
+        if hot:
+            return min(hot,key=lambda c:self.hot[c[1]])
         return random.choice(choices) if choices else (None,None)
 
     async def tick(self,handle):
@@ -975,6 +981,7 @@ class Gateway:
                 return
             job,author=self.choose(handle,now)
             if job is None: return
+            self.hot.pop(author,None)
             uid,client=self.clients[handle]
             if not client.is_connected():
                 job['authors'][author]=now+60
