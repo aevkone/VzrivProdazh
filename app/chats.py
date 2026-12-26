@@ -64,17 +64,46 @@ CHANNEL_MIN = 1000            # бизнес-каналы из общего по
 TOPIC_MIN = 300               # тематические каналы (родословная, подарки) — нишевые, бывают небольшими
 POSTS_EVERY = 2 * 3600        # тематический поиск раз в 2 часа (посты — только бесплатно; без Premium — по названию)
 RECOMMEND_EVERY = 2 * 3600    # «похожие каналы» от Telegram
-CHANNELS_LOW = 10
+CHANNELS_LOW = 40             # ниже — пополняем очередь каналов с обычной частотой
+CHANNELS_MAX = 300            # выше — не пополняем (очередь и так на недели); между ними — втрое реже
+REREAD_DAYS = 21              # прочитанный канал перечитываем через 3 недели — только новые комментарии
+# Поиск каналов чередует две семьи: род/генеалогия и предприниматели/эксперты. Запросов сотни, по кругу.
 TOPICS = (
     'родословная', 'генеалогия', 'семейное древо', 'родословное древо', 'история семьи', 'мои предки',
     'поиск предков', 'архив предки', 'метрические книги', 'ревизские сказки', 'происхождение фамилии',
     'история рода', 'семейная история', 'подарок на юбилей', 'подарок родителям', 'подарок на годовщину свадьбы',
     'семейные ценности', 'наследие семьи',
 )
+TOPIC_FORMS = ('', 'канал', 'блог', 'клуб')
+BUSINESS_TOPICS = (
+    'предприниматели', 'бизнес', 'собственник бизнеса', 'бизнес клуб', 'эксперты', 'экспертный блог', 'личный бренд',
+    'маркетинг', 'продажи', 'продюсер', 'наставник', 'коучинг', 'психология', 'саморазвитие', 'финансы',
+    'инвестиции', 'недвижимость', 'юрист', 'бухгалтерия', 'HR', 'управление командой', 'стартапы', 'франшизы',
+    'малый бизнес', 'семейный бизнес', 'нетворкинг', 'блог предпринимателя', 'бизнес завтраки', 'менеджмент',
+    'руководитель',
+)
+BUSINESS_PLACES = ('', 'Москва', 'Петербург', 'Екатеринбург', 'Казань', 'Новосибирск', 'Краснодар', 'Сочи', 'Ростов',
+                   'Самара', 'Нижний Новгород', 'Уфа', 'Дубай', 'Казахстан', 'Минск')
+BUSINESS_SOURCES = ('бизнес', 'похожие-бизнес', 'поиск')
+
+
+def channel_query(i):
+    """i-й запрос поиска каналов: чётные — род, нечётные — предприниматели и эксперты.
+    Возвращает (запрос, источник, минимум подписчиков)."""
+    k = i // 2
+    if i % 2 == 0:
+        t, f = TOPICS[k % len(TOPICS)], TOPIC_FORMS[(k // len(TOPICS)) % len(TOPIC_FORMS)]
+        return (t + ' ' + f).strip(), 'тема', TOPIC_MIN
+    t, p = BUSINESS_TOPICS[k % len(BUSINESS_TOPICS)], BUSINESS_PLACES[(k // len(BUSINESS_TOPICS)) % len(BUSINESS_PLACES)]
+    return (t + ' ' + p).strip(), 'бизнес', CHANNEL_MIN
+
+
+def family(source):
+    return 'бизнес' if source in BUSINESS_SOURCES else 'род'
 # Не наша аудитория или спам-чаты: по названию.
 STOP = re.compile(r'крипт|crypto|btc|ставк|казино|casino|бетт|арбитраж трафик|ваканси|подработ|работа |знакомств|18\+|'
                   r'взаимн|пиар|барахол|объявлен|такси|доставк|wildberries|\bwb\b|ozon|селлер|маркетплейс|'
-                  r'p2p|форекс|forex|трейд|сигнал|раскрут|накрут|займ|кредит', re.I)
+                  r'p2p|форекс|forex|трейд|сигнал|раскрут|накрут|займ|кредит|заработ|пассивн|халяв|розыгрыш|слив', re.I)
 SOURCE = 'чат'
 LINK = re.compile(r'(?:https?://)?(?:t\.me/|telegram\.me/)?@?([A-Za-z][A-Za-z0-9_]{3,31})/?$')
 
@@ -117,6 +146,7 @@ class Chats:
         self.pace_base = 60      # обычный темп; служба передаёт свой PACE
         self.why = ''
         self.flip = {}
+        self.turns = {}
         self.dialogs = {}
         self.dialogs_at = {}
         with self.db:
@@ -225,6 +255,10 @@ class Chats:
         if not (joined or mine or comments):
             self.flip[handle] = not self.flip.get(handle, False)
             if not ready or self.flip[handle]:
+                self.turns[handle] = self.turns.get(handle, 0) + 1
+                if (self.turns[handle] % 3 == 0 or not self.channels_left(handle)) and self.reread(handle):
+                    self.last[handle] = now
+                    return
                 channel = self.next_channel(handle)
         chat = next(iter(joined + mine + comments + ready + slow), None)
         if channel is not None:
@@ -427,7 +461,8 @@ class Chats:
             log(f'@{handle}: {self.label(chat)} недоступен ({type(exc).__name__}), пропущен')
             return
         msgs = [m for m in res.messages if getattr(m, 'date', None)]
-        cutoff = time.time() - HISTORY_DAYS * 86400
+        cutoff = max(time.time() - HISTORY_DAYS * 86400,
+                     float(self.g.discovery.get(f'reread:{handle}:{chat}') or 0))   # перечитывание — только новое
         recent = [m for m in msgs if m.date.timestamp() >= cutoff]
         authors = {m.from_id.user_id for m in recent if isinstance(getattr(m, 'from_id', None), types.PeerUser)}
         users = await self.full_users(client, peer, recent, [u for u in res.users if isinstance(u, types.User)
@@ -574,9 +609,28 @@ class Chats:
         return self.db.execute("SELECT COUNT(*) FROM channel_pool WHERE handle=? AND status='новый'", (handle,)).fetchone()[0]
 
     def next_channel(self, handle):
-        row = self.db.execute("SELECT cid,chash,name,title FROM channel_pool WHERE handle=? AND status='новый' "
-                              "ORDER BY source='тема' DESC, members DESC LIMIT 1", (handle,)).fetchone()
-        return row
+        """Следующий канал: семьи «род» и «предприниматели» по очереди; в семье — найденные поиском первыми, затем крупные."""
+        rows = self.db.execute("SELECT cid,chash,name,title,source FROM channel_pool WHERE handle=? AND status='новый' "
+                               "ORDER BY source IN ('тема','бизнес') DESC, members DESC", (handle,)).fetchall()
+        if not rows:
+            return None
+        key = f'channels_turn:{handle}'
+        want = 'бизнес' if self.g.discovery.get(key) == 'род' else 'род'
+        row = next((r for r in rows if family(r[4]) == want), rows[0])
+        self.g.discovery.put(key, family(row[4]))
+        return row[:4]
+
+    def reread(self, handle):
+        """Прочитанный канал старше REREAD_DAYS — снова в чтение, только комментарии новее прошлого чтения."""
+        row = self.db.execute("SELECT chat,at FROM chat_harvest WHERE handle=? AND status='готово' AND chat LIKE 'c:%' "
+                              "AND at < ? ORDER BY at LIMIT 1", (handle, int(time.time()) - REREAD_DAYS * 86400)).fetchone()
+        if not row:
+            return False
+        chat, at = row
+        self.g.discovery.put(f'reread:{handle}:{chat}', str(at))
+        self.save(handle, chat, status='комментарии', offset=0, seen=0)
+        log(f'@{handle}: {self.label(chat)} — перечитываю новые комментарии (прошлое чтение {datetime.fromtimestamp(at):%d.%m})')
+        return True
 
     async def open_channel(self, handle, client, channel):
         cid, chash, name, title = channel
@@ -605,7 +659,7 @@ class Chats:
         with self.db:
             self.db.execute('UPDATE channel_pool SET status=? WHERE handle=? AND cid=?', (status, handle, cid))
 
-    async def topic_search(self, handle, client, query):
+    async def topic_search(self, handle, client, query, source='тема', minimum=TOPIC_MIN):
         """Без Premium: штатный поиск по названию — тематические каналы (комментарии) и чаты (участники)."""
         g = self.g
         async with g.lock:
@@ -618,14 +672,14 @@ class Chats:
                 log(f'@{handle}: поиск «{query}» — Telegram просит паузу {exc.seconds} с')
                 return
         found = getattr(res, 'chats', [])
-        chans = self.add_channels(handle, found, 'тема', TOPIC_MIN)
+        chans = self.add_channels(handle, found, source, minimum)
         known = self.known_chats(handle)
         groups = []
         with self.db:
             for c in found:
                 name = (getattr(c, 'username', None) or '').lower()
                 if (isinstance(c, types.Channel) and c.megagroup and name and name not in known
-                        and c.access_hash is not None and (c.participants_count or 0) >= TOPIC_MIN
+                        and c.access_hash is not None and (c.participants_count or 0) >= min(minimum, MIN_MEMBERS)
                         and not STOP.search(c.title or '') and not STOP.search(name)):
                     self.db.execute('INSERT OR IGNORE INTO chat_pool VALUES(?,?,?,?,?,?,?,?)',
                                     (handle, name, (c.title or '')[:120], c.participants_count, query, c.id,
@@ -636,22 +690,26 @@ class Chats:
             + f', чатов {len(groups)}' + (': ' + ', '.join(groups[:6]) if groups else ''))
 
     async def find_channels(self, handle):
-        """Запас каналов: публичные посты на темы рода и подарков (только бесплатные запросы) и «похожие каналы»."""
+        """Очередь каналов пополняется всегда: поиск по темам рода и предпринимателей/экспертов
+        (посты — только бесплатные запросы; без Premium — по названию) и «похожие каналы» от каждого найденного канала
+        по очереди. Ниже CHANNELS_LOW — с обычной частотой, до CHANNELS_MAX — втрое реже, выше — пауза."""
         g = self.g
         now = time.time()
+        left = self.channels_left(handle)
         if (handle not in g.clients or not g.ready(handle) or g.read_blocked() or self.block.get(handle, 0) > now
-                or self.channels_left(handle) >= CHANNELS_LOW):
+                or left >= CHANNELS_MAX):
             return
+        slow = 1 if left < CHANNELS_LOW else 3
         st = json.loads(g.discovery.get(f'channels_search:{handle}') or '{}')
         uid, client = g.clients[handle]
-        if now - st.get('posts_at', 0) >= POSTS_EVERY:
+        if now - st.get('posts_at', 0) >= POSTS_EVERY * slow:
             st['posts_at'] = now
-            i = st.get('i', 0) % len(TOPICS)
+            i = st.get('i', 0)
             st['i'] = i + 1
             g.discovery.put(f'channels_search:{handle}', json.dumps(st))
-            query = TOPICS[i]
+            query, source, minimum = channel_query(i)
             if g.discovery.get(f'posts_premium:{handle}'):
-                await self.topic_search(handle, client, query)
+                await self.topic_search(handle, client, query, source, minimum)
                 return
             async with g.lock:
                 try:
@@ -672,30 +730,49 @@ class Chats:
                     else:
                         log(f'@{handle}: поиск постов «{query}» недоступен ({type(exc).__name__})')
             if g.discovery.get(f'posts_premium:{handle}'):
-                await self.topic_search(handle, client, query)
+                await self.topic_search(handle, client, query, source, minimum)
                 return
-            added = self.add_channels(handle, res.chats, 'тема', TOPIC_MIN)
+            added = self.add_channels(handle, res.chats, source, minimum)
             log(f'@{handle}: поиск постов «{query}» — новых каналов {len(added)}'
                 + (': ' + ', '.join(added[:8]) if added else '') + f' · каналов в запасе {self.channels_left(handle)}')
             return
-        if now - st.get('rec_at', 0) >= RECOMMEND_EVERY:
-            seed = self.db.execute("SELECT cid,chash FROM channel_pool WHERE handle=? AND status='комментарии' "
-                                   "ORDER BY added DESC LIMIT 1", (handle,)).fetchone()
+        if now - st.get('rec_at', 0) >= RECOMMEND_EVERY * slow:
+            seed = self.next_seed(handle, st)
             if not seed:
                 return
             st['rec_at'] = now
             g.discovery.put(f'channels_search:{handle}', json.dumps(st))
+            cid, chash, source, label = seed
             async with g.lock:
                 try:
                     res = await client(functions.channels.GetChannelRecommendationsRequest(
-                        channel=types.InputChannel(*seed)))
+                        channel=types.InputChannel(cid, chash)))
                 except errors.FloodWaitError as exc:
                     self.block[handle] = now + exc.seconds + 300
                     return
                 except errors.RPCError:
                     return
-            added = self.add_channels(handle, res.chats, 'похожие', CHANNEL_MIN)
-            log(f'@{handle}: похожие каналы — новых {len(added)}' + (': ' + ', '.join(added[:8]) if added else ''))
+            fam = family(source)
+            added = self.add_channels(handle, res.chats, 'похожие-бизнес' if fam == 'бизнес' else 'похожие',
+                                      CHANNEL_MIN if fam == 'бизнес' else TOPIC_MIN)
+            log(f'@{handle}: похожие на {label} — новых {len(added)}' + (': ' + ', '.join(added[:8]) if added else '')
+                + f' · каналов в запасе {self.channels_left(handle)}')
+
+    def next_seed(self, handle, st):
+        """Канал, от которого ещё не брали «похожие»: семьи по очереди, сначала каналы с комментариями.
+        Каждый найденный канал со временем сам становится источником — цепочка не кончается."""
+        used = set(json.loads(self.g.discovery.get(f'rec_seeds:{handle}') or '[]'))
+        rows = [r for r in self.db.execute(
+            "SELECT cid,chash,source,name,title FROM channel_pool WHERE handle=? "
+            "ORDER BY status IN ('комментарии','готово') DESC, added DESC", (handle,)) if r[0] not in used]
+        if not rows:
+            return None
+        want = 'бизнес' if st.get('rec_family') == 'род' else 'род'
+        r = next((x for x in rows if family(x[2]) == want), rows[0])
+        st['rec_family'] = family(r[2])
+        used = list(used)[-4999:] + [r[0]]
+        self.g.discovery.put(f'rec_seeds:{handle}', json.dumps(used))
+        return r[0], r[1], r[2], ('@' + r[3]) if r[3] else r[4]
 
     async def loop(self):
         import asyncio
