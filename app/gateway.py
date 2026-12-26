@@ -47,6 +47,12 @@ PEOPLE_CUT = 0.7         # -30% сразу при ограничении пои�
 SCAN_EVERY = 2*3600     # пакетная проверка: у кого появились новые истории (до 100 человек за запрос)
 SCAN_BATCH = 100
 NO_STORY_WAIT = 6*3600  # без новой истории следующий визит — не раньше; пакетная проверка позовёт раньше
+QUIET_DAYS = 7          # неделю без историй — «тихий» человек
+QUIET_WAIT = 60*3600    # тихого проверяем раз в 2,5 дня; новую историю заметит пакетная проверка
+BLIND_WAIT = 3*3600     # пакетная проверка не работает: без истории — через 3 ч (история живёт сутки)
+BLIND_QUIET_WAIT = 12*3600   # то же для тихих
+SCAN_GAP = 10           # пауза между пачками пакетной проверки, с
+SCAN_RETRY = 120        # просьбу Telegram подождать до 2 минут выдерживаем и продолжаем
 SESSIONS_EVERY = 6*3600  # раз в 6 ч сверяем список устройств аккаунта
 OTHER_ACTIVE = 2*3600    # копия программы, активная за последние 2 ч, — второй экземпляр
 SHORT_FLOOD = 300       # ограничение Telegram до 5 мин — без остановки: выдерживаем в 10 раз дольше
@@ -268,6 +274,13 @@ class Gateway:
             miss+=1
         self.discovery.put('story_scan_v1',json.dumps(dict(hit=hit,miss=miss)))
 
+    def story_wait(self,handle,pid,now,alive=None):
+        """Через сколько секунд снова заглянуть к человеку без новой истории."""
+        quiet=now-self.ledger.quiet_since(pid)>=QUIET_DAYS*86400
+        if self.scan_alive(handle) if alive is None else alive:
+            return QUIET_WAIT if quiet else NO_STORY_WAIT
+        return BLIND_QUIET_WAIT if quiet else BLIND_WAIT
+
     def scan_targets(self,handle,uid,now):
         """Найденные люди этого аккаунта, которым положен визит (не в перерыве между визитами)."""
         db=self.ledger.db
@@ -284,6 +297,7 @@ class Gateway:
             if self.ledger.step(pid)>=VISITS or self.ledger.due(pid)>now+RECHECK:
                 continue
             out.append((author,pid,phash))
+        out.sort(key=lambda t:self.scan_seen.get(t[1],(0,0))[1])   # давно не проверенные — первыми
         return out
 
     async def scan_stories(self,handle):
@@ -296,8 +310,12 @@ class Gateway:
         targets=self.scan_targets(handle,uid,now)
         last=dict(self.ledger.db.execute('SELECT peer,MAX(story) FROM reactions GROUP BY peer').fetchall())
         tops={}
-        for i in range(0,len(targets),SCAN_BATCH):
+        cut=''
+        i=0
+        retries=0
+        while i<len(targets):
             chunk=targets[i:i+SCAN_BATCH]
+            wait=0
             async with self.lock:
                 if not self.ready(handle):
                     return
@@ -305,19 +323,33 @@ class Gateway:
                     users=await client(functions.users.GetUsersRequest(
                         [types.InputUser(pid,phash) for _,pid,phash in chunk]))
                 except (errors.FloodWaitError,errors.PeerFloodError) as exc:
-                    self.scan_block[handle]=time.time()+max(SCAN_EVERY,getattr(exc,'seconds',0) or 0)
-                    log(f'@{handle}: пакетная проверка историй отложена (Telegram просит паузу '
-                        f'{getattr(exc,"seconds","?")} с), визиты идут по-старому')
-                    return
+                    seconds=getattr(exc,'seconds',0) or 0
+                    if isinstance(exc,errors.FloodWaitError) and seconds<=SCAN_RETRY and retries<3:
+                        wait=seconds+5   # короткая просьба подождать: выдерживаем и продолжаем с этой же пачки
+                    else:
+                        self.scan_block[handle]=time.time()+max(SCAN_EVERY,seconds)
+                        cut=f'Telegram просит паузу {seconds or "?"} с'
                 except (errors.RPCError,ValueError,TypeError) as exc:
                     self.scan_block[handle]=time.time()+SCAN_EVERY
-                    log(f'@{handle}: пакетная проверка историй не удалась ({type(exc).__name__}), визиты идут по-старому')
-                    return
+                    cut=f'ошибка {type(exc).__name__}'
+            if cut:
+                break
+            if wait:
+                retries+=1
+                await asyncio.sleep(wait)
+                continue
             for u in users:
                 if isinstance(u,types.User):
                     recent=u.stories_max_id
                     tops[u.id]=(getattr(recent,'max_id',None) if recent is not None else None) or 0
-            await asyncio.sleep(3)
+            i+=SCAN_BATCH
+            await asyncio.sleep(SCAN_GAP)
+        if cut and not tops:
+            log(f'@{handle}: пакетная проверка историй отложена ({cut}), визиты идут по-старому')
+            return
+        if cut:   # проверенная часть годится; остальные — первыми в следующий раз
+            log(f'@{handle}: пакетная проверка прервана ({cut}) — проверено {len(tops)} из {len(targets)}')
+        targets=[t for t in targets if t[1] in tops]
         active=sum(1 for v in tops.values() if v)
         for pid,top in tops.items():
             self.scan_seen[pid]=(top,time.time())
@@ -346,8 +378,10 @@ class Gateway:
                     with self.ledger.db:   # снять короткое ожидание «заглянуть через 30 минут», перерыв между визитами не трогать
                         self.ledger.db.execute('UPDATE schedule SET due=? WHERE peer=? AND due<=?',(int(now),pid,int(now+RECHECK)))
                     fresh+=1
-                elif job['authors'][author]<now+NO_STORY_WAIT:
-                    job['authors'][author]=now+NO_STORY_WAIT
+                else:
+                    wait=self.story_wait(handle,pid,now,alive=True)
+                    if job['authors'][author]<now+wait:
+                        job['authors'][author]=now+wait
         self.scan_ok[handle]=time.time()
         if targets:
             log(f'@{handle}: пакетная проверка историй — {len(targets)} чел., с историями {active}, новых для нас {fresh}')
@@ -1005,13 +1039,12 @@ class Gateway:
                         return
                     count+=1
                 if not count:
-                    due=self.ledger.wait_for_story(person.id)
-                    if self.scan_alive(handle):
-                        due=now+NO_STORY_WAIT   # пакетная проверка позовёт раньше, если история появится
+                    self.ledger.wait_for_story(person.id)
+                    due=now+self.story_wait(handle,person.id,now)   # пакетная проверка позовёт раньше, если история появится
                     self.update_due(author,due)
                     job['status']=f'@{author} · ждём новую историю · проверить вручную {skipped}'
                     return
-                job['status']=f'@{author} · визит {step} из {VISITS} · отправлено {count} · проверить {skipped}'
+                job['status']=f'@{author} · визит {step} · отправлено {count} · проверить {skipped}'
             except (errors.FloodWaitError,errors.PeerFloodError) as exc:
                 self.limit(handle,exc)
             except Missing:

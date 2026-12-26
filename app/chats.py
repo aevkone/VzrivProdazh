@@ -30,7 +30,7 @@ def log(message):
 CHATS_EVERY = 15 * 60        # одно действие на аккаунт раз в 15 минут
 JOIN_DAY = 4                 # вступлений в день (свежий аккаунт — вдвое меньше)
 PROBE_DAY = 10               # проверок карточек чатов в день (каждая — один поиск по @имени)
-PEOPLE_DAY = 250             # новых людей в день (свежий аккаунт — вдвое меньше)
+PEOPLE_DAY = 500             # новых людей в день (свежий аккаунт — вдвое меньше)
 PAGE = 200
 MAX_OFFSET = 10000
 HISTORY_PAGE = 100            # чаты со скрытыми участниками: авторы сообщений
@@ -67,6 +67,8 @@ RECOMMEND_EVERY = 2 * 3600    # «похожие каналы» от Telegram
 CHANNELS_LOW = 40             # ниже — пополняем очередь каналов с обычной частотой
 CHANNELS_MAX = 300            # выше — не пополняем (очередь и так на недели); между ними — втрое реже
 REREAD_DAYS = 21              # прочитанный канал перечитываем через 3 недели — только новые комментарии
+DRY_PAGE = 2                  # страница комментариев, давшая столько новых людей или меньше, — «пустая»
+DRY_PAGES = 4                 # столько пустых страниц подряд — канал выдохся, переходим к следующему
 # Поиск каналов чередует две семьи: род/генеалогия и предприниматели/эксперты. Запросов сотни, по кругу.
 TOPICS = (
     'родословная', 'генеалогия', 'семейное древо', 'родословное древо', 'история семьи', 'мои предки',
@@ -80,7 +82,9 @@ BUSINESS_TOPICS = (
     'маркетинг', 'продажи', 'продюсер', 'наставник', 'коучинг', 'психология', 'саморазвитие', 'финансы',
     'инвестиции', 'недвижимость', 'юрист', 'бухгалтерия', 'HR', 'управление командой', 'стартапы', 'франшизы',
     'малый бизнес', 'семейный бизнес', 'нетворкинг', 'блог предпринимателя', 'бизнес завтраки', 'менеджмент',
-    'руководитель',
+    'руководитель', 'блогер', 'блог мамы', 'мамы предприниматели', 'материнство', 'психолог', 'семейный психолог',
+    'коуч', 'нутрициолог', 'стилист', 'фотограф', 'путешествия', 'дизайн интерьера', 'женский клуб',
+    'астролог', 'таролог', 'эзотерика', 'рукоделие', 'кулинарный блог', 'фитнес тренер', 'бьюти мастер',
 )
 BUSINESS_PLACES = ('', 'Москва', 'Петербург', 'Екатеринбург', 'Казань', 'Новосибирск', 'Краснодар', 'Сочи', 'Ростов',
                    'Самара', 'Нижний Новгород', 'Уфа', 'Дубай', 'Казахстан', 'Минск')
@@ -470,16 +474,26 @@ class Chats:
         month = time.time() - SEEN_DAYS * 86400
         active = {m.from_id.user_id for m in recent if m.date.timestamp() >= month
                   and isinstance(getattr(m, 'from_id', None), types.PeerUser)}   # писал в чат за месяц = заходил
-        fresh = self.pick(users, self.skip(uid), active)[:room]
+        picked = self.pick(users, self.skip(uid), active)
+        fresh = picked[:room]
         seen = row['seen'] + len(msgs)
         offset = min((m.id for m in msgs), default=row['offset'])
         done = not msgs or len(recent) < len(msgs) or seen >= HISTORY_MAX
+        dry = ''
+        if row['status'] == 'комментарии':   # комментаторы повторяются: выдохшийся канал не дочитываем
+            key = f'dry:{handle}:{chat}'
+            n = int(self.g.discovery.get(key) or 0) + 1 if len(picked) <= DRY_PAGE else 0
+            self.g.discovery.put(key, str(n))
+            if n >= DRY_PAGES and not done:
+                done, dry = True, f' · {DRY_PAGES} страницы подряд почти без новых людей — канал выдохся'
+            if done:
+                self.g.discovery.put(key, '0')   # при перечитывании через 3 недели счёт заново
         self.add(handle, uid, chat, fresh)
         self.count(handle, people=len(fresh))
         self.save(handle, chat, status='готово' if done else row['status'], offset=offset,
                   taken=row['taken'] + len(fresh), seen=seen)
         log(f'@{handle}: {self.label(chat)} — сообщений просмотрено {seen}, авторов {len(users)}, взято {len(fresh)} (с историями сейчас {sum(has_stories(u) for _, u in fresh)})'
-            + (f' · {self.why}' if self.why else '') + (' · чат пройден' if done else ''))
+            + (f' · {self.why}' if self.why else '') + (dry or (' · чат пройден' if done else '')))
 
     def add(self, handle, uid, chat, fresh):
         """В расписание «Из поиска» (found), с ключом доступа — без поиска по @имени."""

@@ -8,6 +8,7 @@ os.environ['VZRIV_DATA'] = str(TMP)
 sys.path.insert(0, sys.argv[1])
 import gateway as gw
 gw.RESOLVE_SPREAD = 0
+gw.SCAN_GAP = 0
 from growth import Ledger
 from telethon import types, functions, errors
 
@@ -27,6 +28,7 @@ class Fake:
         self.story_calls = []  # к кому заходили за историями
         self.scans = 0
         self.flood = False
+        self.short = 0         # столько раз подряд — короткая просьба подождать
 
     def is_connected(self): return True
 
@@ -43,6 +45,9 @@ class Fake:
             self.scans += 1
             if self.flood:
                 raise errors.FloodWaitError(request=None, capture=600)
+            if self.short:
+                self.short -= 1
+                raise errors.FloodWaitError(request=None, capture=1)
             out = []
             for p in req.id:
                 sid = self.stories.get(NAMES[p.user_id], 0)
@@ -124,7 +129,42 @@ async def main():
     g.scan_ok['main_acc'] = 0; g.scan_last['main_acc'] = 0
     await g.scan_stories('main_acc')
     ok('main_acc' not in g.paused and g.scan_block['main_acc'] > time.time(), 'ограничение: аккаунт работает, проверка отложена')
-    ok(not g.scan_alive('main_acc'), 'без пакетной проверки — возврат к проверке раз в 30 минут')
+    ok(not g.scan_alive('main_acc'), 'без пакетной проверки — проверка чаще')
+
+    # короткая просьба Telegram подождать: проверка выдерживает её и доходит до конца
+    c.flood = False; c.short = 1; g.scan_block['main_acc'] = 0; c.stories['person_02'] = 11
+    g.scan_ok['main_acc'] = 0; g.scan_last['main_acc'] = 0
+    calls = c.scans
+    await g.scan_stories('main_acc')
+    ok(c.scans == calls + 2 and g.scan_alive('main_acc'), 'короткая пауза Telegram — проверка продолжена и завершена')
+
+    # тихие: неделю без историй — заглядываем раз в 2,5 дня, без проверки — раз в 12 часов
+    pid = next(p for p, n in NAMES.items() if n == 'person_05')
+    with g.ledger.db:
+        g.ledger.db.execute('DELETE FROM visits WHERE peer=?', (pid,))
+        g.ledger.db.execute('INSERT OR REPLACE INTO waiting VALUES(?,?)', (pid, int(time.time()) - 8 * 86400))
+    g.ledger.wait_for_story(pid)
+    ok(g.ledger.quiet_since(pid) <= time.time() - 8 * 86400, 'повторное ожидание не сдвигает начало тишины')
+    now = time.time()
+    ok(g.story_wait('main_acc', pid, now, alive=True) == gw.QUIET_WAIT, 'тихий — раз в 2,5 дня')
+    ok(g.story_wait('main_acc', pid, now, alive=False) == gw.BLIND_QUIET_WAIT, 'тихий без пакетной проверки — раз в 12 ч')
+    other = next(p for p, n in NAMES.items() if n == 'person_04')
+    with g.ledger.db:
+        g.ledger.db.execute('INSERT OR REPLACE INTO waiting VALUES(?,?)', (other, int(now)))
+    ok(g.story_wait('main_acc', other, now, alive=True) == gw.NO_STORY_WAIT, 'недавний — через 6 ч')
+    ok(g.story_wait('main_acc', other, now, alive=False) == gw.BLIND_WAIT, 'недавний без проверки — через 3 ч')
+
+    # визиты не кончаются: после шестого — раз в 2 дня
+    import growth
+    led = Ledger(':memory:')
+    for step in range(1, 10):
+        row = led.begin('main_acc', 'x', 42, step, '🔥', 'schedule')
+        with led.db:
+            led.db.execute('UPDATE schedule SET due=0 WHERE peer=42')
+        got, due = led.confirm_visit(42, row)
+        ok(got == step and abs(due - time.time() - growth.gap(step) * 86400) < 5, f'визит {step}: перерыв {growth.gap(step)} дн.')
+    ok(growth.gap(6) == 2 and growth.gap(9) == 2, 'после шестого визита — раз в 2 дня')
+
 
 
 asyncio.run(main())

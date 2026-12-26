@@ -12,9 +12,15 @@ NAME = r'[a-z][a-z0-9_]{3,30}[a-z0-9]'
 EMOJI = ('❤️','🔥','👏','👍')
 
 
-GAPS=(1,2,5,5,5)
+GAPS=(1,2,5,5,5)   # первые шесть визитов: перерывы в днях
+KEEP_GAP=2         # дальше — визит раз в 2 дня, пока человек выкладывает истории (визит = поставленная реакция)
 RECHECK=30*60
-VISITS=len(GAPS)+1
+VISITS=10**6       # предела визитов нет: тех, кто выкладывает истории, не отпускаем
+
+
+def gap(step):
+    """Перерыв в днях после визита номер step."""
+    return GAPS[step-1] if step<=len(GAPS) else KEEP_GAP
 
 
 class Problem(Exception):
@@ -93,7 +99,8 @@ class Ledger:
     def wait_for_story(self,peer):
         now=int(time.time())
         with self.db:
-            self.db.execute('INSERT OR REPLACE INTO waiting VALUES(?,?)',(peer,now))
+            # checked — с какого времени ждём историю; повторная проверка его не сдвигает
+            self.db.execute('INSERT OR IGNORE INTO waiting VALUES(?,?)',(peer,now))
             self.db.execute('INSERT OR REPLACE INTO schedule VALUES(?,?,?)',(peer,now+RECHECK,now))
         return now+RECHECK
 
@@ -104,12 +111,18 @@ class Ledger:
             step=self.step(peer)+1
             if step>VISITS or self.due(peer)>now:
                 raise Problem('Визит уже выполнен.')
-            due=now+GAPS[step-1]*86400 if step<VISITS else 0
+            due=now+gap(step)*86400
             self.db.execute("UPDATE reactions SET status='sent',detail='' WHERE id=?",(row,))
             self.db.execute('DELETE FROM waiting WHERE peer=?',(peer,))
             self.db.execute('INSERT INTO visits VALUES(?,?,?)',(peer,step,now))
             self.db.execute('INSERT OR REPLACE INTO schedule VALUES(?,?,?)',(peer,due,now))
             return step,due
+
+    def quiet_since(self,peer):
+        """С какого времени у человека нет историй для нас: последний визит или начало ожидания."""
+        row=self.db.execute("""SELECT (SELECT MAX(ts) FROM visits WHERE peer=?),
+            (SELECT checked FROM waiting WHERE peer=?)""",(peer,peer)).fetchone()
+        return row[0] or row[1] or int(time.time())
 
     def due(self,peer):
         row=self.db.execute('SELECT due FROM schedule WHERE peer=?',(peer,)).fetchone()

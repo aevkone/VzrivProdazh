@@ -176,6 +176,14 @@ async def main():
     ok(g.chats.rows('main_acc')['c:rod_history']['status'] == 'комментарии', 'статус «комментарии»')
     ok(not g.chats.reread('main_acc'), 'одновременно — один канал')
     ok(float(g.discovery.get('reread:main_acc:c:rod_history')) == old, 'граница — прошлое чтение')
+    # Выдохшийся канал: страницы подряд без новых людей — переходим к следующему.
+    g.discovery.put('dry:main_acc:c:rod_history', '0')
+    for k in range(ch.DRY_PAGES):
+        row = g.chats.rows('main_acc')['c:rod_history']
+        ok(row['status'] == 'комментарии', f'страница {k + 1}: канал ещё читается')
+        await g.chats.history('main_acc', 1, c, 'c:rod_history', row, 100)
+    ok(g.chats.rows('main_acc')['c:rod_history']['status'] == 'готово', f'{ch.DRY_PAGES} пустые страницы — канал выдохся')
+    ok(g.discovery.get('dry:main_acc:c:rod_history') == '0', 'счёт пустых страниц сброшен для перечитывания')
     print('ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ: каналы и комментаторы')
 
 
