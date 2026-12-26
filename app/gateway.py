@@ -319,6 +319,8 @@ class Gateway:
             wait=0
             async with self.lock:
                 if not self.ready(handle):
+                    if not tops:
+                        self.scan_last[handle]=0   # аккаунт на паузе — повторим сразу после неё, а не через 2 часа
                     return
                 try:
                     users=await client(functions.users.GetUsersRequest(
