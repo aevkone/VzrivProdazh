@@ -8556,6 +8556,276 @@
       "title": "HRафиша",
       "kind": "channel",
       "query": "предприниматели, деловые мероприятия, корпоративное обучение, HR-технологии"
+    },
+    {
+      "name": "searcheditorr",
+      "title": "Видеомонтаж · фриланс-заказы",
+      "kind": "channel",
+      "query": "рилс, монтаж видео, вакансии, моушн-дизайн"
+    },
+    {
+      "name": "freelancce",
+      "title": "Фриланс · вакансии и удалёнка",
+      "kind": "channel",
+      "query": "рилс, видеоконтент, ИИ, подрядчики, дизайн"
+    },
+    {
+      "name": "product_jobs",
+      "title": "Вакансии для продактов и проджектов",
+      "kind": "channel",
+      "query": "маркетинг, вакансии, франчайзи, управление проектами"
+    },
+    {
+      "name": "filmres",
+      "title": "Новости кинопроизводства",
+      "kind": "channel",
+      "query": "продюсеры, видеопроизводство, премьеры, вакансии"
+    },
+    {
+      "name": "ruda_business",
+      "title": "Ruda Games",
+      "kind": "channel",
+      "query": "предприниматели, франшизы, квизы, запуск бизнеса"
+    },
+    {
+      "name": "grebenukm",
+      "title": "Михаил Гребенюк · бизнес",
+      "kind": "channel",
+      "query": "предприниматели, бизнес-сообщества, обучение, нетворкинг"
+    },
+    {
+      "name": "svoifor",
+      "title": "Свои на волне · бизнес-форум Сочи",
+      "kind": "channel",
+      "query": "малый бизнес, предприниматели, продвижение в соцсетях, Сочи"
+    },
+    {
+      "name": "insideevents_moscow",
+      "title": "Inside Events · Москва",
+      "kind": "channel",
+      "query": "предприниматели, встречи собственников, организация мероприятий, Москва"
+    },
+    {
+      "name": "project_leaders",
+      "title": "Лидеры проектирования",
+      "kind": "channel",
+      "query": "предприниматели, клуб собственников, проектирование, архитектура"
+    },
+    {
+      "name": "biznesinalogi_tlg",
+      "title": "Евгения Мемрук · бизнес и налоги",
+      "kind": "channel",
+      "query": "малый бизнес, бухгалтерские услуги, вебинары, продажи"
+    },
+    {
+      "name": "edcpublicnews",
+      "title": "Евразийский деловой клуб",
+      "kind": "channel",
+      "query": "предприниматели, деловые мероприятия, медиа, ИИ"
+    },
+    {
+      "name": "sokolov_business",
+      "title": "Бизнес Прорыв",
+      "kind": "channel",
+      "query": "предприниматели, бизнес-клубы, деловые поездки, Пхукет"
+    },
+    {
+      "name": "kravd_ru",
+      "title": "KRAVD · оборудование для производства",
+      "kind": "channel",
+      "query": "малый бизнес, мебельное производство, выставки, видеообзоры"
+    },
+    {
+      "name": "heimtextil_russia",
+      "title": "Hometextile & Design",
+      "kind": "channel",
+      "query": "предприниматели, дизайн интерьера, текстиль, выставки"
+    },
+    {
+      "name": "w3baibelarus",
+      "title": "W3B•Ai Belarus",
+      "kind": "channel",
+      "query": "предприниматели, автоматизация, производство, ИИ, Беларусь"
+    },
+    {
+      "name": "atamekenbusiness",
+      "title": "Atameken Business · Казахстан",
+      "kind": "channel",
+      "query": "предприниматели, франчайзинг, торговля, Казахстан"
+    },
+    {
+      "name": "dealercast",
+      "title": "Дилеркаст Александра Усольцева",
+      "kind": "channel",
+      "query": "маркетинг, автодилеры, обучение, ИИ, Алматы"
+    },
+    {
+      "name": "restonetree",
+      "title": "StoneTree Holding · Дубай",
+      "kind": "channel",
+      "query": "предприниматели, управление недвижимостью, видеообзоры, Дубай"
+    },
+    {
+      "name": "dubailaw",
+      "title": "Юр Инфо Дубай",
+      "kind": "channel",
+      "query": "предприниматели, юридические услуги, внешняя торговля, ОАЭ"
+    },
+    {
+      "name": "pttrec",
+      "title": "Pattaya Real Estate Center",
+      "kind": "channel",
+      "query": "малый бизнес, недвижимость, продажа квартир, Таиланд"
+    },
+    {
+      "name": "domikobatumi",
+      "title": "Domiko · аренда квартир в Батуми",
+      "kind": "channel",
+      "query": "малый бизнес, аренда недвижимости, Батуми, Грузия"
+    },
+    {
+      "name": "commonground_yerevan",
+      "title": "Common Ground Yerevan",
+      "kind": "channel",
+      "query": "малый бизнес, книжный магазин, бар, мероприятия, Ереван"
+    },
+    {
+      "name": "ambulatory_doctor",
+      "title": "Амбулаторный врач",
+      "kind": "channel",
+      "query": "онлайн-школы, медицинское образование, вебинары для врачей"
+    },
+    {
+      "name": "ifn_news",
+      "title": "Институт функциональной неврологии",
+      "kind": "channel",
+      "query": "онлайн-школы, вебинары, обучение специалистов, неврология"
+    },
+    {
+      "name": "doctorudalovaiv",
+      "title": "DoctorUdalova · трихология",
+      "kind": "channel",
+      "query": "онлайн-школы, экспертный блог, трихология, вебинары для врачей"
+    },
+    {
+      "name": "aurumacademyru",
+      "title": "Aurum Academy",
+      "kind": "channel",
+      "query": "предприниматели, стоматология, курсы для врачей, конгрессы"
+    },
+    {
+      "name": "td_psyhelp",
+      "title": "Первая психологическая помощь",
+      "kind": "channel",
+      "query": "психологи, онлайн-встречи, вебинары, аудиоконтент"
+    },
+    {
+      "name": "help_emdr",
+      "title": "EMDR-HELP",
+      "kind": "channel",
+      "query": "психологи, групповые занятия, онлайн-встречи"
+    },
+    {
+      "name": "fco_fitness",
+      "title": "FCO Фитнес Компани",
+      "kind": "channel",
+      "query": "малый бизнес, фитнес, абонементы, групповые тренировки"
+    },
+    {
+      "name": "milfitness",
+      "title": "Фитнес-центр Миллениум",
+      "kind": "channel",
+      "query": "малый бизнес, фитнес, мастер-классы, тренеры"
+    },
+    {
+      "name": "amisalon",
+      "title": "АМИ · студия красоты",
+      "kind": "channel",
+      "query": "малый бизнес, салон красоты, маникюр, локальные услуги"
+    },
+    {
+      "name": "riobeautyufa",
+      "title": "Рио Бьюти · Уфа",
+      "kind": "channel",
+      "query": "малый бизнес, салон красоты, запись клиентов, Уфа"
+    },
+    {
+      "name": "jordanbeautynn",
+      "title": "Jordan Beauty · Нижний Новгород",
+      "kind": "channel",
+      "query": "малый бизнес, колористика, запись клиентов, Нижний Новгород"
+    },
+    {
+      "name": "komnata_piter",
+      "title": "Салон красоты Комната · Санкт-Петербург",
+      "kind": "channel",
+      "query": "малый бизнес, салон красоты, запись клиентов, Санкт-Петербург"
+    },
+    {
+      "name": "sportliftingfacemassage",
+      "title": "Private Beauty House",
+      "kind": "channel",
+      "query": "малый бизнес, сеть салонов красоты, Москва, Санкт-Петербург"
+    },
+    {
+      "name": "atriumsaintpetersburg",
+      "title": "Атриум · Санкт-Петербург",
+      "kind": "channel",
+      "query": "малый бизнес, гостиницы, ресторанный бизнес, Санкт-Петербург"
+    },
+    {
+      "name": "zavarka_gastrokvartal",
+      "title": "Заварка · гастроквартал",
+      "kind": "channel",
+      "query": "малый бизнес, гастроквартал, мероприятия, бронирования"
+    },
+    {
+      "name": "chtogdeestvpeterburge",
+      "title": "Что Где Есть в Петербурге",
+      "kind": "channel",
+      "query": "предприниматели, ресторанный бизнес, открытие заведений, Санкт-Петербург"
+    },
+    {
+      "name": "jobtops",
+      "title": "Job Tops · работа в HoReCa",
+      "kind": "channel",
+      "query": "малый бизнес, рестораны, вакансии, выставки"
+    },
+    {
+      "name": "billionwb_chat",
+      "title": "Аналитик на миллиард · чат селлеров",
+      "kind": "group",
+      "query": "предприниматели, маркетплейсы, Wildberries, продажи"
+    },
+    {
+      "name": "postmpchat",
+      "title": "Чат поставщиков Wildberries и Ozon",
+      "kind": "group",
+      "query": "маркетинг, продавцы маркетплейсов, инфографика, подрядчики"
+    },
+    {
+      "name": "optmoskva_chat",
+      "title": "ТЯК Москва · поддержка",
+      "kind": "group",
+      "query": "малый бизнес, оптовые закупки, маркетплейсы, Москва"
+    },
+    {
+      "name": "dt_work",
+      "title": "Зубной техник · вакансии",
+      "kind": "group",
+      "query": "малый бизнес, стоматология, зубные техники, вакансии"
+    },
+    {
+      "name": "vsemebelshikichat",
+      "title": "ВсеМебельщики · чат",
+      "kind": "group",
+      "query": "малый бизнес, мебельное производство, проектирование, поставщики"
+    },
+    {
+      "name": "unicornembassy_istanbul",
+      "title": "Unicorn Embassy · Стамбул",
+      "kind": "group",
+      "query": "предприниматели, стартапы, нетворкинг, Турция"
     }
   ]
 }
