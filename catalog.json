@@ -7818,6 +7818,366 @@
       "title": "Сыроварня",
       "kind": "channel",
       "query": "маркетинг, сеть ресторанов, банкетные предложения, мероприятия"
+    },
+    {
+      "name": "bbizcom",
+      "title": "Больше Бизнеса",
+      "kind": "channel",
+      "query": "предприниматели, встречи, автоматизация продаж, ИИ"
+    },
+    {
+      "name": "bitafit",
+      "title": "Bright Fit",
+      "kind": "channel",
+      "query": "маркетинг, фитнес-клубы, клубные карты, продажи"
+    },
+    {
+      "name": "tehnikum_school",
+      "title": "TEHNIKUM",
+      "kind": "channel",
+      "query": "онлайн-школы, рилс, производство видео, нейросети"
+    },
+    {
+      "name": "maxim_popov_wb",
+      "title": "Максим Попов · Масштабирование на маркетплейсах",
+      "kind": "channel",
+      "query": "предприниматели, селлеры, продажи, прибыль"
+    },
+    {
+      "name": "planoplaneditor",
+      "title": "Планоплан",
+      "kind": "channel",
+      "query": "малый бизнес, дизайн интерьера, визуализация, вебинары"
+    },
+    {
+      "name": "rdd_sanktpetersburg",
+      "title": "Российские дни дизайна и архитектуры · Петербург",
+      "kind": "channel",
+      "query": "предприниматели, выставки, дизайнеры, интерьер"
+    },
+    {
+      "name": "sametrussia",
+      "title": "Samet Россия",
+      "kind": "channel",
+      "query": "малый бизнес, производство мебели, фурнитура, выставки"
+    },
+    {
+      "name": "inpsycho",
+      "title": "Инпсихо · Московский институт психоанализа",
+      "kind": "channel",
+      "query": "психологи, экспертные публикации, образование"
+    },
+    {
+      "name": "target_nata",
+      "title": "Наталья Гриценко про маркетинг",
+      "kind": "channel",
+      "query": "маркетинг, малый бизнес, реклама, нейросети"
+    },
+    {
+      "name": "profit_maker",
+      "title": "Инструменты маркетолога",
+      "kind": "channel",
+      "query": "маркетинг, рекламные кампании, креативы"
+    },
+    {
+      "name": "glushkov_blog",
+      "title": "Александр Глушков · Маркетинг для B2B и B2C",
+      "kind": "channel",
+      "query": "маркетинг, привлечение клиентов, вебинары, B2B"
+    },
+    {
+      "name": "endoview_clinic",
+      "title": "Endoview для врачей",
+      "kind": "channel",
+      "query": "предприниматели, стоматология, курсы для врачей, конгрессы"
+    },
+    {
+      "name": "stident",
+      "title": "S.T.I. Dent",
+      "kind": "channel",
+      "query": "предприниматели, стоматология, обучение врачей, мероприятия"
+    },
+    {
+      "name": "paradigma_yoga",
+      "title": "Paradigma Studio",
+      "kind": "channel",
+      "query": "малый бизнес, фитнес, пилатес, запись на тренировки"
+    },
+    {
+      "name": "doctormussurov",
+      "title": "Стоматолог Иван Муссуров",
+      "kind": "channel",
+      "query": "маркетинг, стоматология, контент врачей, бизнес-завтраки"
+    },
+    {
+      "name": "lodemed",
+      "title": "Медцентр ЛОДЭ",
+      "kind": "channel",
+      "query": "маркетинг, клиники, запись клиентов, Беларусь"
+    },
+    {
+      "name": "markovstom",
+      "title": "Стоматология доктора Маркова",
+      "kind": "channel",
+      "query": "малый бизнес, клиника, ортодонтия, экспертный контент"
+    },
+    {
+      "name": "hsedesign",
+      "title": "Школа дизайна НИУ ВШЭ",
+      "kind": "channel",
+      "query": "маркетинг, дизайн, визуальный контент, образование"
+    },
+    {
+      "name": "bndinstitute",
+      "title": "Институт бизнеса и дизайна",
+      "kind": "channel",
+      "query": "предприниматели, дизайн, образование, открытые мероприятия"
+    },
+    {
+      "name": "khsfilms",
+      "title": "KHS · Фабрика творцов",
+      "kind": "channel",
+      "query": "продюсеры, видеопродакшн, монтаж, нейросети"
+    },
+    {
+      "name": "davinci_tutor",
+      "title": "DaVinci Resolve с нуля",
+      "kind": "channel",
+      "query": "рилс, видеомонтаж, работа с заказчиками, обучение"
+    },
+    {
+      "name": "montazherka",
+      "title": "Монтажерка",
+      "kind": "channel",
+      "query": "рилс, обучение монтажу, видеоконтент"
+    },
+    {
+      "name": "gis_business_krd",
+      "title": "Бизнес-мероприятия Краснодара",
+      "kind": "channel",
+      "query": "предприниматели, селлеры, привлечение клиентов, Краснодар"
+    },
+    {
+      "name": "rapoportnatalia",
+      "title": "Наталья Рапопорт · Фотография и видеография",
+      "kind": "channel",
+      "query": "онлайн-школы, съёмка, обработка, видеография"
+    },
+    {
+      "name": "artemronin",
+      "title": "Интенсивы от Ронина",
+      "kind": "channel",
+      "query": "рилс, мобильная съёмка, монтаж, цветокоррекция"
+    },
+    {
+      "name": "piaceimpresets",
+      "title": "piaceim · Пресеты и блогинг",
+      "kind": "channel",
+      "query": "маркетинг, блогинг, контент-план, сторис"
+    },
+    {
+      "name": "meb_zavod",
+      "title": "Мебельный завод",
+      "kind": "channel",
+      "query": "предприниматели, мебельное производство, заказы, отраслевые встречи"
+    },
+    {
+      "name": "sellerden_news",
+      "title": "SellerDen News",
+      "kind": "channel",
+      "query": "малый бизнес, маркетплейсы, Ozon, логистика"
+    },
+    {
+      "name": "mayak_marketnews",
+      "title": "Маяк · Экосистема для маркетплейсов",
+      "kind": "channel",
+      "query": "маркетинг, Wildberries, Ozon, аналитика продаж"
+    },
+    {
+      "name": "maxprowb",
+      "title": "Max EVIRMA · Продвижение на Wildberries",
+      "kind": "channel",
+      "query": "маркетинг, селлеры, продвижение товаров, Wildberries"
+    },
+    {
+      "name": "ugc_tinder",
+      "title": "Вакансии UGC-креаторов",
+      "kind": "channel",
+      "query": "рилс, видеомейкеры, вакансии, съёмка для брендов"
+    },
+    {
+      "name": "insiderealtynews",
+      "title": "Inside · Дубай",
+      "kind": "channel",
+      "query": "предприниматели, недвижимость, застройщики, ОАЭ"
+    },
+    {
+      "name": "sharq_analytics",
+      "title": "SHARQ",
+      "kind": "channel",
+      "query": "предприниматели, недвижимость, продажи и аренда, Дубай"
+    },
+    {
+      "name": "good_realtor_dubai",
+      "title": "Good Realtor Dubai",
+      "kind": "channel",
+      "query": "малый бизнес, брокеры, рынок недвижимости, ОАЭ"
+    },
+    {
+      "name": "batumirealestatesell",
+      "title": "Недвижимость Батуми от GPI",
+      "kind": "channel",
+      "query": "малый бизнес, продажа квартир, аренда, Грузия"
+    },
+    {
+      "name": "mishaprobatumi",
+      "title": "Михаил Степанов · Недвижимость в Батуми",
+      "kind": "channel",
+      "query": "предприниматели, брокеры, обзоры недвижимости, Грузия"
+    },
+    {
+      "name": "negid_istanbul",
+      "title": "NeGid Istanbul",
+      "kind": "channel",
+      "query": "маркетинг, авторский видеоблог, афиша мероприятий, Стамбул"
+    },
+    {
+      "name": "gethome_phuket",
+      "title": "GetHome · Недвижимость на Пхукете",
+      "kind": "channel",
+      "query": "предприниматели, новостройки, продажи, Таиланд"
+    },
+    {
+      "name": "neginskitai",
+      "title": "Недвижка Негинского · Пхукет и Самуи",
+      "kind": "channel",
+      "query": "предприниматели, аналитика недвижимости, виллы, Таиланд"
+    },
+    {
+      "name": "igolkamarket",
+      "title": "ИГОЛКАмаркет",
+      "kind": "channel",
+      "query": "малый бизнес, локальные бренды, изделия ручной работы, ярмарки"
+    },
+    {
+      "name": "hrcevents",
+      "title": "HoReCa · Мероприятия и события",
+      "kind": "channel",
+      "query": "предприниматели, рестораны, отраслевые конференции"
+    },
+    {
+      "name": "cateringconsulting",
+      "title": "Кейтеринг",
+      "kind": "channel",
+      "query": "малый бизнес, кейтеринг, стажировки, организация мероприятий"
+    },
+    {
+      "name": "synergyhorecaforum",
+      "title": "Synergy HoReCa Forum",
+      "kind": "channel",
+      "query": "предприниматели, ресторанный бизнес, форумы, управление"
+    },
+    {
+      "name": "elenahoreca",
+      "title": "Успех ресторана с Еленой Власовой",
+      "kind": "channel",
+      "query": "малый бизнес, рестораторы, управление кухней"
+    },
+    {
+      "name": "mtqaran",
+      "title": "Mtqaran Economy",
+      "kind": "channel",
+      "query": "предприниматели, бизнес-клубы, подкасты, Армения"
+    },
+    {
+      "name": "kira_kada",
+      "title": "Кира Долгова · Включить мозг и сердце",
+      "kind": "channel",
+      "query": "предприниматели, владельцы салонов, бьюти-бизнес, автоматизация"
+    },
+    {
+      "name": "sushisell",
+      "title": "Вселенная Сушиселл",
+      "kind": "channel",
+      "query": "маркетинг, франшиза, доставка еды, ресторанная сеть"
+    },
+    {
+      "name": "xlebnik_news",
+      "title": "Хлебник News · Бизнес",
+      "kind": "channel",
+      "query": "предприниматели, франчайзи, открытие пекарен, обучение партнёров"
+    },
+    {
+      "name": "mirfitnesaby",
+      "title": "Мир фитнеса · mf.by",
+      "kind": "channel",
+      "query": "маркетинг, фитнес-клуб, тренировки, Беларусь"
+    },
+    {
+      "name": "laurabuhgalteralmaty",
+      "title": "Лаура · Бухгалтер на аутсорсе",
+      "kind": "channel",
+      "query": "малый бизнес, бухгалтерские услуги, предприниматели, Казахстан"
+    },
+    {
+      "name": "skeylowb",
+      "title": "Юристы для селлеров SKEYLO",
+      "kind": "channel",
+      "query": "предприниматели, юридические услуги, селлеры, маркетплейсы"
+    },
+    {
+      "name": "pir_platform",
+      "title": "Получите — Распишитесь",
+      "kind": "channel",
+      "query": "малый бизнес, самозанятые, ИП, работа с подрядчиками"
+    },
+    {
+      "name": "qugotech",
+      "title": "Qugo · Кьюго",
+      "kind": "channel",
+      "query": "предприниматели, самозанятые, внештатные исполнители"
+    },
+    {
+      "name": "bbe_webinars",
+      "title": "BBE · Открытые вебинары",
+      "kind": "channel",
+      "query": "онлайн-школы, дизайн, портфолио, вебинары"
+    },
+    {
+      "name": "elearningtyt",
+      "title": "Тут про e-learning",
+      "kind": "channel",
+      "query": "онлайн-школы, разработка курсов, корпоративное обучение"
+    },
+    {
+      "name": "ippsy",
+      "title": "Институт практической психологии ИППСИ",
+      "kind": "channel",
+      "query": "психологи, обучение, набор на курсы"
+    },
+    {
+      "name": "wildberries_business",
+      "title": "Wildberries · Селлеры",
+      "kind": "group",
+      "query": "предприниматели, маркетплейсы, дизайн карточек, подрядчики"
+    },
+    {
+      "name": "eventori",
+      "title": "Event People",
+      "kind": "group",
+      "query": "маркетинг, организаторы мероприятий, поиск подрядчиков"
+    },
+    {
+      "name": "bigfingerchat",
+      "title": "Bigfinger · Чат event-сообщества",
+      "kind": "group",
+      "query": "предприниматели, мероприятия, подрядчики, Москва"
+    },
+    {
+      "name": "spbeventchat",
+      "title": "Event-бизнес Санкт-Петербурга",
+      "kind": "group",
+      "query": "малый бизнес, деловые мероприятия, заказы, Санкт-Петербург"
     }
   ]
 }
