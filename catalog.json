@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-27",
+  "updated": "2026-12-28",
   "items": [
     {
       "name": "biznesmosc",
@@ -8826,6 +8826,330 @@
       "title": "Unicorn Embassy · Стамбул",
       "kind": "group",
       "query": "предприниматели, стартапы, нетворкинг, Турция"
+    },
+    {
+      "name": "myasostation",
+      "title": "Myaso Station",
+      "kind": "channel",
+      "query": "рилс, видеомонтаж, разборы видео, обучение"
+    },
+    {
+      "name": "kinoandreclama",
+      "title": "Съёмки в рекламе, клипах и кино",
+      "kind": "channel",
+      "query": "рилс, вакансии, съёмка рекламы, Москва"
+    },
+    {
+      "name": "astanacasting",
+      "title": "Кастинг Астана",
+      "kind": "channel",
+      "query": "рилс, видеосъёмка, создание контента, Астана"
+    },
+    {
+      "name": "castkzagency",
+      "title": "Кастинги от Cast",
+      "kind": "channel",
+      "query": "продюсеры, съёмка рекламы, кастинги, Алматы"
+    },
+    {
+      "name": "antalya_vakansii",
+      "title": "Работа в Турции · Стамбул",
+      "kind": "channel",
+      "query": "маркетинг, вакансии, рекламные съёмки, Стамбул"
+    },
+    {
+      "name": "it_vakansii_jobs",
+      "title": "СЕТИ · IT и digital-вакансии",
+      "kind": "channel",
+      "query": "маркетинг, SMM, контент-креаторы, вакансии"
+    },
+    {
+      "name": "design_freevacancies",
+      "title": "Ищу дизайнера · заказы и вакансии",
+      "kind": "channel",
+      "query": "маркетинг, дизайн, обложки YouTube, подрядчики"
+    },
+    {
+      "name": "workinart",
+      "title": "Work in Art",
+      "kind": "channel",
+      "query": "маркетинг, дизайн, продвижение художников, выставки"
+    },
+    {
+      "name": "ludivkulture",
+      "title": "Люди в культуре · вакансии",
+      "kind": "channel",
+      "query": "продюсеры, творческие проекты, арт-менеджмент, вакансии"
+    },
+    {
+      "name": "dramafond",
+      "title": "ДрамаФонд · конкурсы сценаристов",
+      "kind": "channel",
+      "query": "продюсеры, сценарии, питчинги, кинопроизводство"
+    },
+    {
+      "name": "partcommunity",
+      "title": "Парт Академия",
+      "kind": "channel",
+      "query": "онлайн-школы, актёрское мастерство, съёмки, работа в кадре"
+    },
+    {
+      "name": "smirnovschool",
+      "title": "Smirnov School",
+      "kind": "channel",
+      "query": "онлайн-школы, цифровой рисунок, иллюстрация, графика"
+    },
+    {
+      "name": "agena_academy",
+      "title": "Agena Art",
+      "kind": "channel",
+      "query": "онлайн-школы, искусство, запуск курса, профессиональное обучение"
+    },
+    {
+      "name": "iksr_msk",
+      "title": "ИКСР · психология и психотерапия",
+      "kind": "channel",
+      "query": "психологи, супервизии, обучение, повышение квалификации"
+    },
+    {
+      "name": "kremlevacademy",
+      "title": "Академия Кремлёвых",
+      "kind": "channel",
+      "query": "психологи, онлайн-школы, видеолекции, психосоматика"
+    },
+    {
+      "name": "cnmt_novosibirsk",
+      "title": "Корпоративный университет здоровья ЦНМТ",
+      "kind": "channel",
+      "query": "маркетинг, клиники, корпоративные программы, Новосибирск"
+    },
+    {
+      "name": "centereko",
+      "title": "Центр ЭКО · сеть клиник",
+      "kind": "channel",
+      "query": "маркетинг, медицинские услуги, запись на приём, сеть клиник"
+    },
+    {
+      "name": "queen_skin",
+      "title": "Елена Утюбаева · косметология",
+      "kind": "channel",
+      "query": "малый бизнес, косметология, экспертный блог, Москва"
+    },
+    {
+      "name": "bogdanovich_elena",
+      "title": "Elena Bogdanovich · блог о красоте",
+      "kind": "channel",
+      "query": "маркетинг, бьюти-блог, макияж, обзоры косметики"
+    },
+    {
+      "name": "balance_krd",
+      "title": "Фитнес-клуб Balance",
+      "kind": "channel",
+      "query": "малый бизнес, детский фитнес, запись на занятия"
+    },
+    {
+      "name": "pilates_academy",
+      "title": "Art of Pilates Academy",
+      "kind": "channel",
+      "query": "малый бизнес, пилатес, обучение тренеров, вакансии"
+    },
+    {
+      "name": "joyfitkaluga",
+      "title": "Фитнес-клубы JoyFit",
+      "kind": "channel",
+      "query": "малый бизнес, фитнес, групповые тренировки, Калуга"
+    },
+    {
+      "name": "kolokolschoolkzn",
+      "title": "Гончарная школа Колокол · Казань",
+      "kind": "channel",
+      "query": "малый бизнес, керамика, мастер-классы, Казань"
+    },
+    {
+      "name": "glazur_barnaul",
+      "title": "Глазурь · кондитерская студия",
+      "kind": "channel",
+      "query": "малый бизнес, кондитерское дело, мастер-классы, Барнаул"
+    },
+    {
+      "name": "rocknrollyrf",
+      "title": "Рокнроллы · сеть кафе",
+      "kind": "channel",
+      "query": "маркетинг, рестораны, сеть кафе, акции"
+    },
+    {
+      "name": "vkuson_business",
+      "title": "ВкусON Business",
+      "kind": "channel",
+      "query": "предприниматели, открытие точек, фастфуд, партнёрская сеть"
+    },
+    {
+      "name": "sovetgroup",
+      "title": "Совет про франшизы",
+      "kind": "channel",
+      "query": "предприниматели, франчайзи, открытие ресторанов, юридические услуги"
+    },
+    {
+      "name": "naimix",
+      "title": "Наймикс · заказы для самозанятых",
+      "kind": "channel",
+      "query": "малый бизнес, самозанятые, заказы, исполнители"
+    },
+    {
+      "name": "exportkhv",
+      "title": "Центр поддержки экспорта Хабаровского края",
+      "kind": "channel",
+      "query": "предприниматели, экспорт, деловые встречи, Хабаровский край"
+    },
+    {
+      "name": "investtyumen72",
+      "title": "InvestTyumen",
+      "kind": "channel",
+      "query": "предприниматели, бизнес-кейсы, выставки, Тюменская область"
+    },
+    {
+      "name": "superforumtmn",
+      "title": "СУП · международный бизнес-форум",
+      "kind": "channel",
+      "query": "предприниматели, деловые мероприятия, конференции, Тюмень"
+    },
+    {
+      "name": "smallbusinessrostov",
+      "title": "Ростов · Smallbusiness.ru",
+      "kind": "channel",
+      "query": "малый бизнес, предприниматели, локальные бренды, Ростов"
+    },
+    {
+      "name": "investmentproperty",
+      "title": "Инвестиции в недвижимость · клуб нетворкинга",
+      "kind": "channel",
+      "query": "предприниматели, недвижимость, деловые встречи, инвестиции"
+    },
+    {
+      "name": "centeragency",
+      "title": "Urban Trends",
+      "kind": "channel",
+      "query": "предприниматели, архитектура, дизайн городской среды, конкурсы"
+    },
+    {
+      "name": "intertkan",
+      "title": "Интерткань",
+      "kind": "channel",
+      "query": "предприниматели, отраслевые выставки, текстиль, производство"
+    },
+    {
+      "name": "verdiacademy",
+      "title": "Верди · ткани и шторы оптом",
+      "kind": "channel",
+      "query": "малый бизнес, дизайн интерьера, текстиль, оптовые продажи"
+    },
+    {
+      "name": "koratex_ru",
+      "title": "KORATEX · бизнес на Lamoda",
+      "kind": "channel",
+      "query": "маркетинг, бренды одежды, маркетплейсы, рост продаж"
+    },
+    {
+      "name": "mpdesigns",
+      "title": "Инфографика и продвижение на маркетплейсах",
+      "kind": "channel",
+      "query": "маркетинг, дизайн карточек, селлеры, заказы"
+    },
+    {
+      "name": "lamoda_marketplace",
+      "title": "Lamoda MP News",
+      "kind": "channel",
+      "query": "маркетинг, продавцы маркетплейсов, реклама, деловые встречи"
+    },
+    {
+      "name": "nikonovalekseimp",
+      "title": "Алексей Никонов · бизнес и маркетплейсы",
+      "kind": "channel",
+      "query": "предприниматели, селлеры, вебинары, автоматизация"
+    },
+    {
+      "name": "realtbyofficial",
+      "title": "Realt · Беларусь",
+      "kind": "channel",
+      "query": "маркетинг, недвижимость, новостройки, Минск"
+    },
+    {
+      "name": "litovskaya_o_zhilje",
+      "title": "Литовская о жилье",
+      "kind": "channel",
+      "query": "малый бизнес, рынок недвижимости, аренда, Минск"
+    },
+    {
+      "name": "kzbuh",
+      "title": "Бухгалтер · учёт и налоги в Казахстане",
+      "kind": "channel",
+      "query": "предприниматели, бухгалтерские услуги, налоги, Казахстан"
+    },
+    {
+      "name": "uniwideru",
+      "title": "Uniwide · регистрация компаний",
+      "kind": "channel",
+      "query": "предприниматели, бизнес в ОАЭ, консалтинг, вебинары"
+    },
+    {
+      "name": "musicpointbatumi",
+      "title": "Music Point · Батуми",
+      "kind": "channel",
+      "query": "малый бизнес, вокальные студии, мероприятия, Батуми"
+    },
+    {
+      "name": "prografika_art",
+      "title": "PROGRAFIKA",
+      "kind": "channel",
+      "query": "малый бизнес, графика, творческие мастер-классы, Тбилиси"
+    },
+    {
+      "name": "easygoing_yerevan",
+      "title": "Беспечный Ереван · анонсы",
+      "kind": "channel",
+      "query": "малый бизнес, авторские экскурсии, мастер-классы, Ереван"
+    },
+    {
+      "name": "royalpropertyth",
+      "title": "Royal Property · Таиланд",
+      "kind": "channel",
+      "query": "предприниматели, недвижимость, Пхукет, Паттайя"
+    },
+    {
+      "name": "vtourforagents",
+      "title": "Вояжтур · для турагентов",
+      "kind": "channel",
+      "query": "малый бизнес, туроператоры, турагенты, продажи туров"
+    },
+    {
+      "name": "kzbuh_chat",
+      "title": "Бухгалтеры Казахстана · чат",
+      "kind": "group",
+      "query": "предприниматели, бухгалтерский учёт, налоги, вакансии, Казахстан"
+    },
+    {
+      "name": "smallbusinessrostovchat",
+      "title": "Ростов · чат малого бизнеса",
+      "kind": "group",
+      "query": "малый бизнес, предприниматели, деловые новости, Ростов"
+    },
+    {
+      "name": "designer_helps",
+      "title": "Дизайнеры интерьера · поиск исполнителей",
+      "kind": "group",
+      "query": "малый бизнес, дизайн интерьера, проектирование, подрядчики"
+    },
+    {
+      "name": "interiorchat",
+      "title": "Взаимопомощь дизайнеров интерьера",
+      "kind": "group",
+      "query": "малый бизнес, архитекторы, визуализация, обмен опытом"
+    },
+    {
+      "name": "interdesigner",
+      "title": "Дизайнеры интерьера · услуги и вакансии",
+      "kind": "group",
+      "query": "малый бизнес, мебель, дизайн интерьера, вакансии"
     }
   ]
 }
