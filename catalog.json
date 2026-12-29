@@ -11436,6 +11436,378 @@
       "title": "Ocean Stars · подводные съёмки",
       "kind": "channel",
       "query": "продюсеры, видеостудия, подводная съёмка, фотосессии"
+    },
+    {
+      "name": "dkacademykrd",
+      "title": "Бьюти-мастера России",
+      "kind": "channel",
+      "query": "малый бизнес, бьюти-мастера, запись клиентов, продажи"
+    },
+    {
+      "name": "freelance7",
+      "title": "PIXEL · фриланс и заказы",
+      "kind": "channel",
+      "query": "рилс, сценарии роликов, фриланс, поиск подрядчиков"
+    },
+    {
+      "name": "kinometro",
+      "title": "БК медиа",
+      "kind": "channel",
+      "query": "продюсеры, кинобизнес, прокат, аналитика продаж"
+    },
+    {
+      "name": "stardust_agency",
+      "title": "StarDust Agency",
+      "kind": "channel",
+      "query": "продюсеры, сценаристы, агентство талантов, кинопроизводство"
+    },
+    {
+      "name": "svobodnoe_kino",
+      "title": "Киношкола «Свободное кино»",
+      "kind": "channel",
+      "query": "продюсеры, режиссура, киношкола, питчинги"
+    },
+    {
+      "name": "pitchingi",
+      "title": "Питчинги",
+      "kind": "channel",
+      "query": "продюсеры, сценарные курсы, кинопроекты"
+    },
+    {
+      "name": "edubusmar",
+      "title": "Юлия Федорова · Про образовательный бизнес",
+      "kind": "channel",
+      "query": "предприниматели, руководители школ, наставничество"
+    },
+    {
+      "name": "educalawchannel",
+      "title": "Право на курс",
+      "kind": "channel",
+      "query": "онлайн-школы, юридические услуги, реклама, маркировка"
+    },
+    {
+      "name": "mr_development",
+      "title": "MR · недвижимость",
+      "kind": "channel",
+      "query": "маркетинг, девелопмент, новостройки, продажи жилья"
+    },
+    {
+      "name": "prosto_education",
+      "title": "Просто Учиться",
+      "kind": "channel",
+      "query": "маркетинг, частные школы, образовательные проекты, фестивали"
+    },
+    {
+      "name": "findkz",
+      "title": "Made in KZ",
+      "kind": "channel",
+      "query": "предприниматели, производство, промышленность, Казахстан"
+    },
+    {
+      "name": "whitewilldubai",
+      "title": "Whitewill · зарубежная недвижимость",
+      "kind": "channel",
+      "query": "предприниматели, агентство недвижимости, новостройки, ОАЭ"
+    },
+    {
+      "name": "tbilisipeople",
+      "title": "Тбилиси для людей и про людей",
+      "kind": "channel",
+      "query": "малый бизнес, выставки-продажи, платные мероприятия, Грузия"
+    },
+    {
+      "name": "lingerie_show_forum",
+      "title": "Lingerie Show-Forum",
+      "kind": "channel",
+      "query": "предприниматели, выставки, бренды белья, оптовая торговля"
+    },
+    {
+      "name": "cpmmoscow",
+      "title": "CPM · Collection Première Moscow",
+      "kind": "channel",
+      "query": "маркетинг, выставки моды, бренды одежды, байеры"
+    },
+    {
+      "name": "lenbaget",
+      "title": "Татьяна Лозовская · Ленбагет",
+      "kind": "channel",
+      "query": "малый бизнес, багетная мастерская, рукоделие, авторские видео"
+    },
+    {
+      "name": "domclick",
+      "title": "Домклик · недвижимость и ипотека",
+      "kind": "channel",
+      "query": "предприниматели, недвижимость, новостройки, аналитика рынка"
+    },
+    {
+      "name": "dogma_omsk",
+      "title": "DOGMA · агент Омск",
+      "kind": "channel",
+      "query": "маркетинг, риелторы, продажи квартир, Омск"
+    },
+    {
+      "name": "stroyves",
+      "title": "Строй Вести · Москва и область",
+      "kind": "channel",
+      "query": "предприниматели, строительство, коммерческая недвижимость, застройщики"
+    },
+    {
+      "name": "wow_asya_brows",
+      "title": "WOW ASYA BROW · обучение бровистов",
+      "kind": "channel",
+      "query": "онлайн-школы, бьюти-мастера, обучение, продвижение услуг"
+    },
+    {
+      "name": "permanent_forum",
+      "title": "Форум мастеров перманентного макияжа",
+      "kind": "channel",
+      "query": "малый бизнес, салоны красоты, автоматизация, повторные записи"
+    },
+    {
+      "name": "wbpvzlearning",
+      "title": "WB ПВЗ · новости для менеджеров",
+      "kind": "channel",
+      "query": "малый бизнес, пункты выдачи, Wildberries, обучение сотрудников"
+    },
+    {
+      "name": "yoga_sadhana",
+      "title": "Йога с Александром Таишевым",
+      "kind": "channel",
+      "query": "малый бизнес, йога, ретриты, видеоприглашения"
+    },
+    {
+      "name": "practic_samara",
+      "title": "Практики · Самара",
+      "kind": "channel",
+      "query": "малый бизнес, фитнес, групповые занятия, Самара"
+    },
+    {
+      "name": "vesnafitnesstg",
+      "title": "Фитнес-клуб «Весна» · Иркутск",
+      "kind": "channel",
+      "query": "маркетинг, фитнес, групповые тренировки, Иркутск"
+    },
+    {
+      "name": "timefitness_krd",
+      "title": "Time Fitness · Краснодар",
+      "kind": "channel",
+      "query": "малый бизнес, фитнес-клуб, тренировки, Краснодар"
+    },
+    {
+      "name": "safarifitnessbarnaul",
+      "title": "Сафари Фитнес · Барнаул",
+      "kind": "channel",
+      "query": "маркетинг, сеть фитнес-клубов, клубные карты, Барнаул"
+    },
+    {
+      "name": "skazka_kazan",
+      "title": "Ресторан «Сказка» · Казань",
+      "kind": "channel",
+      "query": "малый бизнес, ресторан, гастрономия, предзаказы, Казань"
+    },
+    {
+      "name": "kunel_kazan",
+      "title": "Ресторан «Күңел»",
+      "kind": "channel",
+      "query": "маркетинг, ресторан, совместные проекты, бронирование столов"
+    },
+    {
+      "name": "kuji_kazan",
+      "title": "KUJI Kazan",
+      "kind": "channel",
+      "query": "малый бизнес, паназиатская кухня, заказы, Казань"
+    },
+    {
+      "name": "pioneerhotel",
+      "title": "Pioneer Resort Hotel",
+      "kind": "channel",
+      "query": "маркетинг, гостиничный бизнес, ресторан, бронирование"
+    },
+    {
+      "name": "bisines_club",
+      "title": "Книжный бизнес-клуб Игоря Климова",
+      "kind": "channel",
+      "query": "предприниматели, деловые знакомства, встречи, Краснодар"
+    },
+    {
+      "name": "rybtsovacoach",
+      "title": "Анастасия Рыбцова · Бизнес-мастерская",
+      "kind": "channel",
+      "query": "предприниматели, коучинг, встречи, партнёрство"
+    },
+    {
+      "name": "smallbusinesskazan",
+      "title": "Smallbusiness.ru · Казань",
+      "kind": "channel",
+      "query": "малый бизнес, закупки, предпринимательство, Казань"
+    },
+    {
+      "name": "kaurtsevaschool",
+      "title": "Академия моды Ольги Каурцевой",
+      "kind": "channel",
+      "query": "предприниматели, обучение шитью, показы, продвижение дизайнеров"
+    },
+    {
+      "name": "sapr_assol_news",
+      "title": "АССОЛЬ САПР",
+      "kind": "channel",
+      "query": "онлайн-школы, производство одежды, обучение конструкторов"
+    },
+    {
+      "name": "lekalo_lingerie",
+      "title": "Lekalo Lingerie",
+      "kind": "channel",
+      "query": "малый бизнес, пошив белья, выкройки, мастер-классы"
+    },
+    {
+      "name": "stepik_courses",
+      "title": "Stepik · онлайн-курсы",
+      "kind": "channel",
+      "query": "онлайн-школы, видеомонтаж, CapCut, обучение"
+    },
+    {
+      "name": "intervalsfest",
+      "title": "INTERVALS Festival",
+      "kind": "channel",
+      "query": "продюсеры, мультимедийный дизайн, фестиваль, цифровое искусство"
+    },
+    {
+      "name": "zdemcv",
+      "title": "Ждём резюме · Лайфхакер",
+      "kind": "channel",
+      "query": "рилс, вакансии, съёмка и монтаж видео, соцсети"
+    },
+    {
+      "name": "huggabletalents",
+      "title": "A-Teams · Карьера",
+      "kind": "channel",
+      "query": "рилс, вакансии, сценарии, монтаж коротких видео"
+    },
+    {
+      "name": "tiktok_native_ads",
+      "title": "TikTok Native",
+      "kind": "channel",
+      "query": "маркетинг, блогеры, видеореклама, TikTok"
+    },
+    {
+      "name": "irirussia",
+      "title": "ИРИ · Институт развития интернета",
+      "kind": "channel",
+      "query": "продюсеры, видеоконтент, сериалы, анимация"
+    },
+    {
+      "name": "cros_agency",
+      "title": "CROSmedia",
+      "kind": "channel",
+      "query": "маркетинг, агентства, бренды, медиарынок"
+    },
+    {
+      "name": "bemafestival",
+      "title": "bema! Festival",
+      "kind": "channel",
+      "query": "маркетинг, событийный маркетинг, продюсеры, питчинг"
+    },
+    {
+      "name": "cosmosclinicru",
+      "title": "Космос · клиника косметологии",
+      "kind": "channel",
+      "query": "маркетинг, косметология, запись клиентов, сертификаты"
+    },
+    {
+      "name": "maxxclinic",
+      "title": "MAXXclinic",
+      "kind": "channel",
+      "query": "маркетинг, косметология, услуги клиники, акции"
+    },
+    {
+      "name": "amo_clinics_spa",
+      "title": "AMO Clinics & SPA",
+      "kind": "channel",
+      "query": "маркетинг, сеть клиник, косметология, спа, бронирование"
+    },
+    {
+      "name": "psyfestkzn",
+      "title": "PsyWeekend · Казань",
+      "kind": "channel",
+      "query": "психологи, психотерапия, профессиональный фестиваль, Казань"
+    },
+    {
+      "name": "anextourkz",
+      "title": "ANEX Pro Kazakhstan",
+      "kind": "channel",
+      "query": "предприниматели, туризм, турагенты, Казахстан, Таиланд"
+    },
+    {
+      "name": "lotirussia",
+      "title": "LOTİ · туроператор",
+      "kind": "channel",
+      "query": "предприниматели, партнёры туроператора, бронирование, Турция"
+    },
+    {
+      "name": "aqua2019",
+      "title": "AQUA Travel Group",
+      "kind": "channel",
+      "query": "предприниматели, туроператор, гостиницы, Пхукет, Таиланд"
+    },
+    {
+      "name": "erevanrus",
+      "title": "Event Yerevan · Афиша Еревана",
+      "kind": "channel",
+      "query": "малый бизнес, барные мероприятия, локальные услуги, Армения"
+    },
+    {
+      "name": "belrynok",
+      "title": "Белорусы и рынок",
+      "kind": "channel",
+      "query": "предприниматели, истории бизнеса, документальные фильмы, Беларусь"
+    },
+    {
+      "name": "anons_krd",
+      "title": "Мероприятия Краснодара · встречи и мастер-классы",
+      "kind": "channel",
+      "query": "предприниматели, нетворкинг, встречи собственников, Краснодар"
+    },
+    {
+      "name": "msu_bs",
+      "title": "Высшая школа бизнеса МГУ",
+      "kind": "channel",
+      "query": "предприниматели, бизнес-образование, управление компаниями"
+    },
+    {
+      "name": "pvzadmin_official",
+      "title": "ПВЗ Админ · новости",
+      "kind": "channel",
+      "query": "малый бизнес, автоматизация пунктов выдачи, Ozon, Wildberries"
+    },
+    {
+      "name": "stroiteli_moskva",
+      "title": "Строительство Москва · чат №1",
+      "kind": "group",
+      "query": "малый бизнес, поиск подрядчиков, строительство, Москва и область"
+    },
+    {
+      "name": "rieltor_chat",
+      "title": "Риэлторы · межрегиональный чат",
+      "kind": "group",
+      "query": "предприниматели, недвижимость, партнёрства, передача клиентов"
+    },
+    {
+      "name": "best_realtor",
+      "title": "Недвижимость и ипотека · чат",
+      "kind": "group",
+      "query": "предприниматели, риелторы, ипотека, обмен опытом"
+    },
+    {
+      "name": "specpartner",
+      "title": "Строительство и недвижимость · Москва и МО",
+      "kind": "channel",
+      "query": "предприниматели, новостройки, строительство, Москва и область"
+    },
+    {
+      "name": "prideclub_krd",
+      "title": "PRIDE · бизнес-афиша Краснодара",
+      "kind": "channel",
+      "query": "предприниматели, бизнес-клуб, встречи собственников, Краснодар"
     }
   ]
 }
